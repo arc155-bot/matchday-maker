@@ -1,9 +1,0 @@
-.DS_Store
-Thumbs.db
-.netlify/
-node_modules/
-.env
-.env.*
-!.env.example
-__pycache__/
-*.log
