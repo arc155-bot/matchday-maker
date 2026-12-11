@@ -20,7 +20,7 @@
   const BACKGROUND_SRC = 'assets/backgrounds/Halle.png';
   const BASE_MATCH_SRC = 'assets/backgrounds/base_match.png';
   const BASE_ROSTER_SRC = 'assets/backgrounds/base_roster.png';
-  const PROFILE_LOGO_SRC = 'assets/logos/wrapped_herren1.webp';
+  const PROFILE_LOGO_SRC = 'assets/logos/wrapped_herren1.png';
   const OWN_LOGO_SRC = 'assets/logos/vbc_frauenfeld.png';
 
   const Data = globalThis.MatchdayData;
@@ -392,12 +392,10 @@
 
   function drawProfileLogo(g, profile) {
     if (!profile) return;
-    g.save();
-    g.beginPath();
-    g.arc(W / 2, 212, 72, 0, Math.PI * 2);
-    g.clip();
-    drawCoverInto(g, profile, W / 2 - 72, 140, 144, 144);
-    g.restore();
+    const scale = Math.min(144 / profile.width, 144 / profile.height);
+    const width = profile.width * scale;
+    const height = profile.height * scale;
+    g.drawImage(profile, W / 2 - width / 2, 212 - height / 2, width, height);
   }
 
   async function loadBase(src, roster) {
@@ -406,15 +404,28 @@
     const c = newCanvas();
     const g = c.getContext('2d');
     g.drawImage(base, 0, 0, W, H);
-    // The bundled backgrounds contain the old badge. Replace it here so
-    // previews, PNGs and every video frame share the Wrapped logo.
+    // Restore the hall behind the badge baked into the bundled backgrounds.
+    // A soft edge joins the procedural background to the original artwork.
+    const clean = await buildBase(roster, false);
+    const patch = document.createElement('canvas');
+    patch.width = patch.height = 320;
+    const p = patch.getContext('2d');
+    p.drawImage(clean, W / 2 - 160, 52, 320, 320, 0, 0, 320, 320);
+    p.globalCompositeOperation = 'destination-in';
+    const mask = p.createRadialGradient(160, 160, 90, 160, 160, 150);
+    mask.addColorStop(0, '#fff');
+    mask.addColorStop(1, 'rgba(255,255,255,0)');
+    p.fillStyle = mask;
+    p.fillRect(0, 0, 320, 320);
+    g.drawImage(patch, W / 2 - 160, 52);
+    // Shared by both previews, PNG export and all video frames.
     drawProfileLogo(g, profile);
     return c;
   }
 
-  async function buildBase(roster) {
+  async function buildBase(roster, includeProfile = true) {
     const bg = await getImage(BACKGROUND_SRC);
-    const profile = await getImage(PROFILE_LOGO_SRC);
+    const profile = includeProfile ? await getImage(PROFILE_LOGO_SRC) : null;
     const c = newCanvas();
     const g = c.getContext('2d');
 
@@ -455,6 +466,8 @@
     g.lineWidth = 2;
     g.beginPath();
     g.moveTo(58, 204);
+    g.lineTo(W / 2 - 88, 204);
+    g.moveTo(W / 2 + 88, 204);
     g.lineTo(W - 58, 204);
     g.stroke();
     g.fillStyle = rgba(ELECTRIC, 225 / 255);
@@ -473,19 +486,8 @@
     g.fillStyle = rgba(ELECTRIC, 12 / 255);
     g.fillText('H1', W - 76, roster ? 1170 : 1030);
 
-    // Wrapped-Logo im bestehenden runden Kopfbereich inkl. Glow.
-    if (profile) {
-      const glow = g.createRadialGradient(W / 2, 214, 10, W / 2, 214, 110);
-      glow.addColorStop(0, rgba(ACCENT, 95 / 255));
-      glow.addColorStop(.55, rgba(ACCENT, 35 / 255));
-      glow.addColorStop(1, rgba(ACCENT, 0));
-      g.fillStyle = glow;
-      g.beginPath();
-      g.arc(W / 2, 214, 112, 0, Math.PI * 2);
-      g.fill();
-
-      drawProfileLogo(g, profile);
-    }
+    // Freistehendes helles Wappen wie in den einzelnen Wrapped-Videos.
+    drawProfileLogo(g, profile);
 
     return c;
   }
