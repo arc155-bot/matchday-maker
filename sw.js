@@ -1,8 +1,8 @@
-const CACHE='matchday-mobile-v4-7-adaptive-roster-panel';
+const CACHE='matchday-mobile-v4-8-wrapped-header-logo';
 const ASSETS=[
   './','index.html','styles.css','data-store.js','vendor/mediabunny-1.61.3.min.js','video-export.js','app.js','data/app-data.json','manifest.webmanifest','icon.svg',
   'assets/backgrounds/Halle.png','assets/backgrounds/base_match.png','assets/backgrounds/base_roster.png',
-  'assets/logos/vbc_frauenfeld.png','assets/logos/instagram_herren1.png',
+  'assets/logos/vbc_frauenfeld.png','assets/logos/instagram_herren1.png','assets/logos/wrapped_herren1.webp',
   'assets/logos/volley_amriswil.png','assets/logos/volley_buetschwil.png',
   'assets/logos/stadtturnverein_wil.png','assets/logos/vbc_seuzach.png',
   'assets/logos/tv_felben_wellhausen.png','assets/logos/vbr_rickenbach.png',
@@ -16,3 +16,4 @@ self.addEventListener('fetch',e=>{
   if(u.origin!==location.origin)return;
   e.respondWith(fetch(e.request).then(resp=>{const copy=resp.clone();caches.open(CACHE).then(c=>c.put(e.request,copy));return resp}).catch(()=>caches.match(e.request)));
 });
+

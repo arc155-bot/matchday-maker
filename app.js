@@ -20,7 +20,7 @@
   const BACKGROUND_SRC = 'assets/backgrounds/Halle.png';
   const BASE_MATCH_SRC = 'assets/backgrounds/base_match.png';
   const BASE_ROSTER_SRC = 'assets/backgrounds/base_roster.png';
-  const PROFILE_LOGO_SRC = 'assets/logos/instagram_herren1.png';
+  const PROFILE_LOGO_SRC = 'assets/logos/wrapped_herren1.webp';
   const OWN_LOGO_SRC = 'assets/logos/vbc_frauenfeld.png';
 
   const Data = globalThis.MatchdayData;
@@ -390,6 +390,28 @@
     context.drawImage(img, sx, sy, sw, sh, 0, 0, width, height);
   }
 
+  function drawProfileLogo(g, profile) {
+    if (!profile) return;
+    g.save();
+    g.beginPath();
+    g.arc(W / 2, 212, 72, 0, Math.PI * 2);
+    g.clip();
+    drawCoverInto(g, profile, W / 2 - 72, 140, 144, 144);
+    g.restore();
+  }
+
+  async function loadBase(src, roster) {
+    const [base, profile] = await Promise.all([getImage(src), getImage(PROFILE_LOGO_SRC)]);
+    if (!base) return buildBase(roster);
+    const c = newCanvas();
+    const g = c.getContext('2d');
+    g.drawImage(base, 0, 0, W, H);
+    // The bundled backgrounds contain the old badge. Replace it here so
+    // previews, PNGs and every video frame share the Wrapped logo.
+    drawProfileLogo(g, profile);
+    return c;
+  }
+
   async function buildBase(roster) {
     const bg = await getImage(BACKGROUND_SRC);
     const profile = await getImage(PROFILE_LOGO_SRC);
@@ -451,7 +473,7 @@
     g.fillStyle = rgba(ELECTRIC, 12 / 255);
     g.fillText('H1', W - 76, roster ? 1170 : 1030);
 
-    // Rundes Instagram-H1-Logo inkl. Glow.
+    // Wrapped-Logo im bestehenden runden Kopfbereich inkl. Glow.
     if (profile) {
       const glow = g.createRadialGradient(W / 2, 214, 10, W / 2, 214, 110);
       glow.addColorStop(0, rgba(ACCENT, 95 / 255));
@@ -462,12 +484,7 @@
       g.arc(W / 2, 214, 112, 0, Math.PI * 2);
       g.fill();
 
-      g.save();
-      g.beginPath();
-      g.arc(W / 2, 212, 72, 0, Math.PI * 2);
-      g.clip();
-      drawCoverInto(g, profile, W / 2 - 72, 140, 144, 144);
-      g.restore();
+      drawProfileLogo(g, profile);
     }
 
     return c;
@@ -754,7 +771,7 @@
     await ensureFonts();
     if (sceneCache && sceneCacheRevision === sceneRevision) return sceneCache;
     if (!baseMatch || !baseRoster) {
-      [baseMatch, baseRoster] = await Promise.all([getImage(BASE_MATCH_SRC), getImage(BASE_ROSTER_SRC)]);
+      [baseMatch, baseRoster] = await Promise.all([loadBase(BASE_MATCH_SRC, false), loadBase(BASE_ROSTER_SRC, true)]);
     }
     const homeLogo = await getImage(teamLogoSrc($('homeTeam').value));
     const awayLogo = await getImage(teamLogoSrc($('awayTeam').value));
@@ -1324,7 +1341,7 @@
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  Promise.all([getImage(BASE_MATCH_SRC), getImage(BASE_ROSTER_SRC)]).then(async ([matchBase, rosterBase]) => {
+  Promise.all([loadBase(BASE_MATCH_SRC, false), loadBase(BASE_ROSTER_SRC, true)]).then(async ([matchBase, rosterBase]) => {
     baseMatch = matchBase;
     baseRoster = rosterBase;
     await ensureFonts();
@@ -1339,3 +1356,4 @@
     }).catch(() => {});
   }
 })();
+
