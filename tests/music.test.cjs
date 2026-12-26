@@ -25,13 +25,32 @@ test('each fixture remembers its own soundtrack and silence, including drafts',(
   assert.throws(()=>prefs.set('first','unknown'));
   assert.equal(prefs.get('first').id,'heimspiel');
 });
-test('all five soundtracks are available offline and leave five seconds for complete rosters',()=>{
+test('the four new tracks are selectable individually without losing a saved choice',()=>{
+  const values=new Map();
+  const storage={getItem:key=>values.get(key)??null,setItem:(key,v)=>values.set(key,v)};
+  const prefs=music.preferences(storage);
+  const names=['Flutlicht','Nachtschicht','Satzball','Tie-Break'];
+  prefs.set('existing','heimspiel');
+  for(const name of names)prefs.set('match-'+name,name.toLowerCase());
+  const restored=music.preferences(storage);
+  for(const name of names){
+    const track=restored.get('match-'+name);
+    assert.equal(track.name,name);
+    assert.equal(music.url(track.id),'assets/music/'+name.toLowerCase()+'.m4a');
+  }
+  assert.equal(restored.get('existing').id,'heimspiel');
+  assert.equal(restored.get('new').id,'hallenlicht');
+});
+test('all nine soundtracks are available offline and leave five seconds for complete rosters',()=>{
   const cached=fs.readFileSync(require.resolve('../sw.js'),'utf8');
   const choices=music.tracks.filter(track=>track.id);
-  assert.equal(choices.length,5);
-  assert.equal(new Set(choices.map(track=>track.hits.join())).size,5);
+  assert.equal(choices.length,9);
+  assert.equal(new Set(choices.map(track=>track.id)).size,choices.length);
+  assert.equal(new Set(choices.map(track=>track.hits.join())).size,choices.length);
   for(const {id,hits} of choices){
     assert.ok(cached.includes("'"+music.url(id)+"'"));
+    assert.equal(hits.length,10);
+    assert.ok(hits.every((v,i)=>Number.isFinite(v)&&(!i||v>hits[i-1])));
     for(const count of [1,5,10,12,14,21]){
       const cues=music.rowCues(id,count);
       assert.equal(cues.length,count);
