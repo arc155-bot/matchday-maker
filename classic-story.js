@@ -133,7 +133,7 @@
   }
 
   function teamName(name){
-    return /^VBC Frauenfeld(?: H?1)?$/i.test(name)?'VBC FRAUENFELD H1':name.toUpperCase();
+    return /^VBC Frauenfeld(?: H?1)?$/i.test(name)?'VBC FRAUENFELD 1':name.toUpperCase();
   }
   // Subdue lamps that move behind the white type without dimming the full hall.
   function shade(g,x,y,r){

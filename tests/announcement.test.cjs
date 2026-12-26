@@ -55,6 +55,18 @@ function render(n,options={},measure=()=>({width:100})){
   return {scene,one:scene.planes[2].labels,two:scene.planes[3].labels};
 }
 
+test('original home and away cards show VBC Frauenfeld 1 for current and legacy names',()=>{
+  for(const name of ['VBC Frauenfeld 1','VBC Frauenfeld H1','VBC Frauenfeld']){
+    for(const own of [0,1]){
+      const teams=own===0?[name,'VBC Schaffhausen 4']:['VBC Schaffhausen 4',name];
+      const {one}=render(10,{teams,own});
+      assert.ok(one.includes('VBC FRAUENFELD 1'));
+      assert.ok(!one.includes('VBC FRAUENFELD H1'));
+      assert.ok(one.includes('VBC SCHAFFHAUSEN 4'));
+    }
+  }
+});
+
 test('original labels use visible bounds for the teams, date, coach and player columns',()=>{
   // Uneven side bearings and baselines catch assumptions about the font line box.
   function measure(s){
