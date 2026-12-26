@@ -27,13 +27,20 @@ test('original match card retains its title, alternative and result presets stay
 });
 
 // Record canvas calls without requiring a browser or native fonts.
-function render(n,options={}){
+function render(n,options={},measure=()=>({width:100})){
   const create=()=>{
-    const labels=[];
-    const g={measureText:()=>({width:100}),fillText:s=>labels.push(s),
+    const labels=[],ink=[];
+    const g={measureText:measure,fillText(s,x,y){
+        labels.push(s);
+        const m=this.measureText(s);
+        if(m.actualBoundingBoxRight==null)return;
+        const l=x-m.actualBoundingBoxLeft,r=x+m.actualBoundingBoxRight;
+        const cy=y+(m.actualBoundingBoxDescent-m.actualBoundingBoxAscent)/2;
+        ink.push({l,r,cx:(l+r)/2,cy});
+      },
       translate(){},beginPath(){},roundRect(){},fill(){},stroke(){},strokeText(){},
       fillRect(){},createLinearGradient:()=>({addColorStop(){}})};
-    return {getContext:()=>g,labels};
+    return {getContext:()=>g,labels,ink};
   };
   const roster=Array.from({length:n},(_,i)=>({number:i+1,name:'Player '+(i+1),role:['C','L'][i]}));
   const scene=story.prepare({teams:['Home','Away'],own:0,logos:[],date:'SAMSTAG',
@@ -46,6 +53,37 @@ function render(n,options={}){
   }
   return {scene,one:scene.planes[2].labels,two:scene.planes[3].labels};
 }
+
+test('original labels use visible bounds for the teams, date, coach and player columns',()=>{
+  // Uneven side bearings and baselines catch assumptions about the font line box.
+  function measure(s){
+    const px=parseFloat(this.font.split(' ')[1]);
+    return {width:s.length*px*.58,actualBoundingBoxLeft:-3,
+      actualBoundingBoxRight:s.length*px*.58-6,
+      actualBoundingBoxAscent:px*(this.font.includes('Oswald')?.83:.71),actualBoundingBoxDescent:1};
+  }
+  const near=(a,b)=>assert.ok(Math.abs(a-b)<1, a+' vs '+b);
+  const {scene}=render(10,{teams:['VBC Frauenfeld 1','VC Smash Winterthur 3'],coach:'Oliver'},measure);
+  const {teams,info,coach,players}=scene.classic;
+  const [homeMark,home,awayMark,away]=teams.canvas.ink;
+  near(homeMark.cx,home.cx);
+  near(awayMark.cx,away.cx);
+  assert.ok(home.l>=64&&away.r<=1016);
+  const [date,time]=info.canvas.ink;
+  near(date.cy,1280);
+  near(time.cy,1450);
+  near(date.cx,540);
+  near(time.cx,540);
+  const [caption,name]=coach.canvas.ink;
+  near((caption.l+name.r)/2,540);
+  near(caption.cy,name.cy);
+  for(let i=0;i<20;i+=2){
+    const row=players.canvas.ink;
+    near(row[i].cy,row[i+1].cy);
+    near(row[i].l,row[0].l);
+    near(row[i+1].r,row[1].r);
+  }
+});
 
 test('fixture comes first, then the selected players with numbers, coach and roles',()=>{
   const {one,two}=render(10);

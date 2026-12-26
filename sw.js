@@ -1,4 +1,4 @@
-const CACHE='matchday-mobile-v5-2-original-arena';
+const CACHE='matchday-mobile-v5-3-text-placement';
 const ASSETS=[
   './','index.html','styles.css','data-store.js','vendor/mediabunny-1.61.3.min.js','video-export.js','app.js','data/app-data.json','manifest.webmanifest','icon.svg',
   'assets/backgrounds/Halle.png','assets/backgrounds/base_match.png','assets/backgrounds/base_roster.png',
