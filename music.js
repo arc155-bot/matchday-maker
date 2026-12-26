@@ -1,26 +1,26 @@
 /* Shared soundtrack choices and cue times for the preview and the MP4 renderer. */
 (() => {
   'use strict';
-  // Seconds on the 13 s audio timeline. Mark the accents and subdivisions
-  // around the roster entrance, including the offbeats in Hallenlicht.
+  // Seconds on the 13 s audio timeline. 'opening' marks the first attack,
+  // 'hits' the accents and subdivisions around the roster entrance.
   const tracks=[
-    {id:'hallenlicht',name:'Hallenlicht',style:'Dunkler Beat · Hallenecho',
+    {id:'hallenlicht',name:'Hallenlicht',style:'Dunkler Beat · Hallenecho',opening:.06,
       hits:[6.57,6.67,6.86,7.05,7.24,7.43,7.52,7.62,7.71,7.81]},
-    {id:'flutlicht',name:'Flutlicht',style:'Glockenklang · Tiefer Bass',
+    {id:'flutlicht',name:'Flutlicht',style:'Glockenklang · Tiefer Bass',opening:.065,
       hits:[6.58,6.675,6.77,6.865,6.96,7.055,7.245,7.435,7.625,7.815]},
-    {id:'nachtschicht',name:'Nachtschicht',style:'Klavier · Ruhiger Trap',
+    {id:'nachtschicht',name:'Nachtschicht',style:'Klavier · Ruhiger Trap',opening:0,
       hits:[6.61,6.735,6.865,6.99,7.12,7.245,7.37,7.50,7.625,7.72]},
-    {id:'satzball',name:'Satzball',style:'Streicher · Spannung',
+    {id:'satzball',name:'Satzball',style:'Streicher · Spannung',opening:.035,
       hits:[6.575,6.67,6.76,6.86,7.05,7.24,7.34,7.43,7.62,7.81]},
-    {id:'tie-break',name:'Tie-Break',style:'Basspuls · Harter Beat',
+    {id:'tie-break',name:'Tie-Break',style:'Basspuls · Harter Beat',opening:.07,
       hits:[6.555,6.67,6.865,6.94,7.05,7.24,7.31,7.43,7.62,7.81]},
-    {id:'heimspiel',name:'Heimspiel',style:'Afro House · Melodisch',
+    {id:'heimspiel',name:'Heimspiel',style:'Afro House · Melodisch',opening:0,
       hits:[6.61,6.74,6.86,6.99,7.12,7.25,7.37,7.50,7.63,7.75]},
-    {id:'arena',name:'Arena',style:'Bassriff · Drums',
+    {id:'arena',name:'Arena',style:'Bassriff · Drums',opening:.10,
       hits:[6.60,6.725,6.85,6.975,7.10,7.225,7.35,7.475,7.60,7.725]},
-    {id:'energie',name:'Energie',style:'Schneller Dance-Beat',
+    {id:'energie',name:'Energie',style:'Schneller Dance-Beat',opening:0,
       hits:[6.625,6.75,6.875,7,7.125,7.25,7.375,7.5,7.625,7.75]},
-    {id:'spannung',name:'Spannung',style:'Piano · Dramatisch',
+    {id:'spannung',name:'Spannung',style:'Piano · Dramatisch',opening:0,
       hits:[6.60,6.80,6.90,7,7.10,7.20,7.33,7.43,7.60,7.80]},
     {id:'',name:'Ohne Musik',style:'Stumm exportieren'}
   ];

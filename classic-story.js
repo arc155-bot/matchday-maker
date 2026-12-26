@@ -12,6 +12,7 @@
   const progress=(time,start,end)=>Math.max(0,Math.min(1,(time-start)/(end-start)));
   const ease=p=>p*p*(3-2*p);
   const dateBox=[54,1195,972,340];
+  const handoff=6.10;
   // Work in visible letter bounds. Font line boxes include unused space and
   // don't align Oswald numbers with Montserrat names across canvas engines.
   function metrics(g,text){
@@ -57,7 +58,47 @@
     g.drawImage(img,cx-a/2,cy-b/2,a,b);
   }
 
-  function background(m,create,roster){
+  // Centres and light radii in the two original hall photographs, front to back.
+  const lamps=[
+    [[87,286,181],[752,126,210]],
+    [[337,523,134],[833,452,148]],
+    [[151,725,91],[481,671,106],[871,634,112]],
+    [[296,807,74],[578,775,84],[896,754,89]],
+    [[394,862,59],[640,841,66],[909,827,72]],
+    [[469,906,49],[688,892,53],[919,883,59]]
+  ];
+  function lightSprite(create){
+    const sprite=create(256,256),g=sprite.getContext('2d');
+    const light=g.createRadialGradient(128,128,0,128,128,128);
+    for(const [p,color] of [[0,'#fffaff'],[.09,'#f0e4ffc0'],[.18,'#d5adfb70'],
+      [.36,'#bd80ff35'],[.62,'#a855f713'],[1,'#a855f700']])light.addColorStop(p,color);
+    g.fillStyle=light;g.fillRect(0,0,256,256);
+    return sprite;
+  }
+  function illuminate(g,sprite,elapsed=null){
+    // Bake the steady light into both backgrounds. Only draw the brief
+    // switch-on over the first few frames, using the same sprite for each lamp.
+    g.save();
+    g.globalCompositeOperation='lighter';
+    lamps.forEach((row,i)=>{
+      let power=.23;
+      if(elapsed!==null){
+        const t=elapsed-i*.058;
+        power=ease(progress(t,0,.07))*(1-ease(progress(t,.10,.64)));
+      }
+      if(!power)return;
+      g.globalAlpha=power*(1-i*.085);
+      for(const [x,y,r] of row)g.drawImage(sprite,x-r,y-r,2*r,2*r);
+    });
+    // The two long reflections in the parquet catch the light a little later.
+    if(elapsed>.12&&elapsed<.90){
+      g.globalAlpha=.23*ease(progress(elapsed,.12,.37))*(1-ease(progress(elapsed,.37,.90)));
+      g.drawImage(sprite,261,1200,280,880);
+      g.drawImage(sprite,588,1250,208,720);
+    }
+    g.restore();
+  }
+  function background(m,create,roster,sprite){
     const out=create(W,H),g=out.getContext('2d');
     const base=roster?m.baseRoster:m.baseMatch;
     g.fillStyle='#12051f';g.fillRect(0,0,W,H);
@@ -79,6 +120,7 @@
       picture(g,m.hall,W/2,H/2,W,H,true);
       g.fillStyle='rgba(18,5,31,.4)';g.fillRect(0,0,W,H);
     }
+    if(sprite&&base)illuminate(g,sprite);
     if(m.photo&&!roster){
       if(m.portrait)picture(g,m.photo,795,942,840,1420);
       else picture(g,m.photo,W/2,H/2,W,H,true);
@@ -91,7 +133,14 @@
   function teamName(name){
     return /^VBC Frauenfeld(?: H?1)?$/i.test(name)?'VBC FRAUENFELD H1':name.toUpperCase();
   }
+  // Subdue lamps that move behind the white type without dimming the full hall.
+  function shade(g,x,y,r){
+    const gradient=g.createRadialGradient(x,y,0,x,y,r);
+    gradient.addColorStop(0,'#05010cc9');gradient.addColorStop(1,'#05010c00');
+    g.fillStyle=gradient;g.fillRect(x-r,y-r,2*r,2*r);
+  }
   function header(g,m){
+    shade(g,332,511,104);
     const lines=m.headline?.filter(Boolean) || ['MATCHDAY'];
     if(lines.length===1)label(g,lines[0].toUpperCase(),540,382,'light',128,952);
     else lines.forEach((s,i)=>label(g,s.toUpperCase(),540,341+77*i,'light',66,926));
@@ -106,13 +155,14 @@
     const inset=64,center=282,width=2*(center-inset);
     const size=sizeFor(g,names,'name',51,width);
     [center,W-center].forEach((x,i)=>{
-      box(g,x-135,704,270,270,28,'#05010c46','#ffffffe2',4);
+      box(g,x-135,704,270,270,28,'#05010c8a','#ffffffe2',4);
       box(g,x-123,716,246,246,19,null,'#d5adfb69');
       const img=m.logos[i];
       if(img)picture(g,img,x,839,img.width>img.height*1.3?224:202,202);
       else label(g,names[i].split(/\s+/).map(s=>s[0]).join(''),x,839,'display',64,200);
       label(g,names[i],x,1062,'name',size,width,'#fff','center','HO');
     });
+    shade(g,562,822,98);
     label(g,'VS',540,839,'display',77,210,electric);
   }
   function details(g,m){
@@ -190,8 +240,10 @@
       const g=canvas.getContext('2d');g.translate(0,-y);draw(g);
       return {canvas,y};
     }
+    const sprite=m.baseMatch?lightSprite(create):null;
     return {
-      match:background(m,create,false),roster:background(m,create,true),crest:m.crest,
+      match:background(m,create,false,sprite),roster:background(m,create,true,sprite),crest:m.crest,
+      lights:m.photo?null:sprite,opening:music.tracks.find(track=>track.id===m.music)?.opening??.06,
       bolt:lightning(create),
       header:layer(286,640,g=>header(g,m)),
       teams:layer(680,1150,g=>matchup(g,m)),
@@ -225,24 +277,39 @@
     }
     g.restore();
   }
-  function frame(g,scene,t){
-    const move=ease(progress(t,6.10,6.63));
-    const fade=1-ease(progress(t,6.08,6.29));
-    if(move<1){
-      const zoom=1+.035*(1-ease(progress(t,0,5.3)));
-      g.drawImage(scene.match,(1-zoom)*W/2,(1-zoom)*H/2,W*zoom,H*zoom);
-    }
+  function hall(g,scene,t,move){
+    // One camera for both photographs and the traced bolt. Ease to zero
+    // velocity at the handoff and keep the final framing throughout the squad.
+    const u=progress(t,0,handoff);
+    const zoom=1+.065*(u+u*u*(1-u));
+    g.save();
+    g.translate((1-zoom)*W/2,(1-zoom)*300);
+    g.scale(zoom,zoom);
+    if(move<1)g.drawImage(scene.match,0,0);
     if(move>0){
-      g.save();g.globalAlpha=move;g.drawImage(scene.roster,0,0);g.restore();
+      g.globalAlpha=move;g.drawImage(scene.roster,0,0);g.globalAlpha=1;
     }
+    const elapsed=t-scene.opening;
+    if(elapsed<.5){
+      g.globalAlpha=.91*(1-ease(progress(elapsed,0,.5)));
+      g.fillStyle='#030109';g.fillRect(0,0,W,H);g.globalAlpha=1;
+    }
+    if(scene.lights&&elapsed>0&&elapsed<1)illuminate(g,scene.lights,elapsed);
     if(t>6.14&&t<6.56){
       const pulse=ease(progress(t,6.14,6.27))*(1-ease(progress(t,6.27,6.56)));
-      g.save();g.globalAlpha=pulse;g.drawImage(scene.bolt,670,0);g.restore();
+      g.globalAlpha=pulse;g.drawImage(scene.bolt,670,0);
     }
+    g.restore();
+  }
+  function frame(g,scene,t){
+    const move=ease(progress(t,handoff,6.63));
+    const fade=1-ease(progress(t,6.08,6.29));
+    hall(g,scene,t,move);
     picture(g,scene.crest,540,212,144,144);
     if(fade>0){
-      const title=1-(1-progress(t,0,.52))**3;
-      const teams=ease(progress(t,.32,.77));
+      const opening=t-scene.opening;
+      const title=1-(1-progress(opening,.08,.55))**3;
+      const teams=1-(1-progress(opening,0,.42))**3;
       show(g,scene.header,title*fade,24*(1-title));
       show(g,scene.teams,teams*fade,10*(1-teams));
     }

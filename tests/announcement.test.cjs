@@ -39,7 +39,8 @@ function render(n,options={},measure=()=>({width:100})){
         ink.push({s,l,r,cx:(l+r)/2,cy,color:this.fillStyle});
       },
       translate(){},beginPath(){},moveTo(){},lineTo(){},roundRect(){},fill(){},stroke(){},strokeText(){},
-      fillRect(){},createLinearGradient:()=>({addColorStop(){}})};
+      save(){},restore(){},fillRect(){},drawImage(){},
+      createRadialGradient:()=>({addColorStop(){}}),createLinearGradient:()=>({addColorStop(){}})};
     return {getContext:()=>g,labels,ink};
   };
   const roster=Array.from({length:n},(_,i)=>({number:i+1,name:'Player '+(i+1),role:['C','L'][i]}));
@@ -106,20 +107,78 @@ test('fixture comes first, then the selected players with numbers, coach and rol
   assert.ok(render(10,{own:1}).one.includes('AUSWÄRTSSPIEL'));
 });
 
+// Record the transforms in effect at each draw, including nested save/restore.
+function captureFrame(scene,t){
+  const images=[],boxes=[],fills=[],stack=[];
+  const g={globalAlpha:1,x:0,y:0,z:1,beginPath(){},fill(){},stroke(){},
+    save(){stack.push([this.x,this.y,this.z,this.globalAlpha])},
+    restore(){[this.x,this.y,this.z,this.globalAlpha]=stack.pop()},
+    translate(x,y){this.x+=x*this.z;this.y+=y*this.z},
+    scale(x,y){assert.equal(x,y);this.z*=x},
+    fillRect(){fills.push(this.globalAlpha)},
+    roundRect(...args){boxes.push(args.slice(0,4))},
+    drawImage(layer,...args){
+      images.push({layer,args,opacity:this.globalAlpha,camera:[this.x,this.y,this.z]});
+    }};
+  story.frame(g,scene,t);
+  assert.equal(stack.length,0);
+  return {images,boxes,fills,get:layer=>images.find(item=>item.layer===layer)};
+}
+
+test('a dark court opens in rows with both logos on the first attack, including silent playback',()=>{
+  const {tracks}=require('../music.js');
+  for(const track of tracks){
+    const {scene}=render(10,{music:track.id,baseMatch:{},baseRoster:{}});
+    const c=scene.classic;
+    const beat=track.id?track.opening:.06;
+    assert.ok(beat>=0&&beat<=.10);
+    const dark=captureFrame(scene,0);
+    assert.ok(dark.fills[0]>.85);
+    assert.ok(!dark.get(c.lights)&&!dark.get(c.teams.canvas));
+    const first=captureFrame(scene,beat+.04);
+    assert.ok(first.get(c.teams.canvas).opacity>0);
+    assert.equal(first.images.filter(i=>i.layer===c.lights).length,2);
+    const lit=captureFrame(scene,beat+.40);
+    assert.ok(lit.images.filter(i=>i.layer===c.lights).length>10);
+    assert.ok(lit.fills[0]<.15);
+    const settled=captureFrame(scene,1.05);
+    assert.ok(!settled.get(c.lights));
+    assert.equal(settled.get(c.teams.canvas).opacity,1);
+  }
+  // An uploaded background does not share the ceiling geometry.
+  assert.equal(render(10,{baseMatch:{},photo:{}}).scene.classic.lights,null);
+});
+
+test('the hall zoom stops before the squad and never moves the crest, teams or text',()=>{
+  const {scene}=render(10,{baseMatch:{},baseRoster:{},crest:{width:90,height:90}});
+  const c=scene.classic;
+  const camera=t=>captureFrame(scene,t).get(c.match).camera;
+  const zoom=t=>camera(t)[2];
+  assert.equal(zoom(0),1);
+  assert.ok(zoom(1)<zoom(3)&&zoom(3)<zoom(6.1));
+  assert.ok(zoom(6.1)-zoom(6)<.0001);
+  const end=camera(6.1);
+  assert.equal(end[2],1.065);
+  const transition=captureFrame(scene,6.27);
+  for(const layer of [c.match,c.roster,c.bolt])assert.deepEqual(transition.get(layer).camera,end);
+  for(const t of [6.63,8,12.97])assert.deepEqual(captureFrame(scene,t).get(c.roster).camera,end);
+  for(const t of [1.06,3,6,9]){
+    const frame=captureFrame(scene,t);
+    const type=t<6.1?[c.teams,c.header,c.info]:[c.title,c.coach,c.players];
+    for(const layer of [c.crest,...type.map(item=>item.canvas)])
+      assert.deepEqual(frame.get(layer).camera,[0,0,1]);
+  }
+});
+
 test('only the transition shows a lightning overlay and each row follows its soundtrack cue',()=>{
   const {tracks}=require('../music.js');
   for(const {id} of tracks){
     const {scene}=render(10,{music:id}),c=scene.classic;
     function capture(t){
-      const rows=[];
-      let bolt=0;
-      const g={globalAlpha:1,save(){},restore(){this.globalAlpha=1},beginPath(){},fill(){},stroke(){},roundRect(){},
-        drawImage(layer,...args){
-          if(layer===c.bolt)bolt=this.globalAlpha;
-          if(layer===c.players.canvas&&args.length===8)rows.push(args[1]/c.layout.step);
-        }};
-      story.frame(g,scene,t);
-      return {rows,bolt};
+      const frame=captureFrame(scene,t);
+      const rows=frame.images.filter(i=>i.layer===c.players.canvas&&i.args.length===8)
+        .map(i=>i.args[1]/c.layout.step);
+      return {rows,bolt:frame.get(c.bolt)?.opacity??0};
     }
     assert.equal(capture(6.1).bolt,0);
     assert.ok(capture(6.27).bolt>.95);
@@ -148,11 +207,8 @@ test('the date panel opens into the original squad with five seconds to read eac
     assert.equal(c.layout.cols,n>14?2:1);
     assert.ok(c.panel[1]+c.panel[3]<=1660);
     function capture(t){
-      const layers=[],boxes=[];
-      const g={globalAlpha:1,save(){},restore(){this.globalAlpha=1},beginPath(){},fill(){},stroke(){},
-        roundRect(...args){boxes.push(args.slice(0,4))},
-        drawImage(layer,...args){if(this.globalAlpha===1&&args.length===2)layers.push(layer)}};
-      story.frame(g,scene,t);
+      const {images,boxes}=captureFrame(scene,t);
+      const layers=images.filter(i=>i.opacity===1&&i.args.length===2).map(i=>i.layer);
       return {layers,box:boxes[0]};
     }
     for(const t of [1.06,6.06]){
