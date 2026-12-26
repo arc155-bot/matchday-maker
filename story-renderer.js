@@ -1,9 +1,10 @@
 /* One layout for stills, animated preview and the MP4 encoder. */
 (() => {
   'use strict';
+  const original=globalThis.ClassicStory || require('./classic-story.js');
   const W=1080,H=1920, duration=13, purple='#d5acff', off='#fdfaff';
   const templates={
-    classic:['Matchday.',''], top:['Spitzenspiel.',''], revenge:['Zeit für','Revanche.'],
+    classic:['MATCHDAY',''], top:['Spitzenspiel.',''], revenge:['Zeit für','Revanche.'],
     comeback:['Zeit fürs','Comeback.'], derby:['Zeit fürs','Derby.']
   };
   function paint(g,text,x,y,size,options={}){
@@ -74,7 +75,6 @@
   }
   function suggestedHeadline(m){
     if(m.res)return m.res.copy.headline;
-    if(m.eve&&m.type==='classic')return ['Morgen ist','Matchday.'];
     return templates[m.type] || templates.classic;
   }
   function first(g,m){
@@ -190,6 +190,7 @@
     return {rows,moves:moves.sort((a,b)=>Number(a.ours)-Number(b.ours))};
   }
   function prepare(m,create){
+    if(!m.res&&m.type==='classic')return {classic:original.prepare(m,create)};
     const planes=Array.from({length:4},()=>create(W,H));
     const [bg,profile,one,two]=planes.map(c=>c.getContext('2d'));
     backdrop(bg,m);badge(profile,m);first(one,m);
@@ -199,6 +200,7 @@
   }
   const defaultBands=[[0,0,700],[.16,700,1110],[.32,1110,H]];
   function frame(g,scene,t){
+    if(scene.classic)return original.frame(g,scene.classic,t);
     const [bg,profile,a,b]=scene.planes, second=t>=duration/2;
     const u=t-(second?duration/2:0);
     const zoom=1+.041*t/duration;

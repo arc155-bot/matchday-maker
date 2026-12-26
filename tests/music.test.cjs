@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const Media=global.Mediabunny=require('../vendor/mediabunny-1.61.3.min.js');
 const {musicPackets,inspectMP4}=require('../video-export.js');
 const {duration}=require('../story-renderer.js');
-for(const track of ['spannung','energie'])test('AAC music and H.264 stay on one complete timeline: '+track,async t=>{
+for(const track of ['arena','spannung','energie'])test('AAC music and H.264 stay on one complete timeline: '+track,async t=>{
   const bytes=fs.readFileSync(require.resolve('../assets/music/'+track+'.m4a'));
   t.mock.method(global,'fetch',async()=>new Response(bytes));
   const music=await musicPackets(track,duration);

@@ -6,11 +6,13 @@ Spielplan, Stammdaten, Teamlogos und Datenaustausch. «Bearbeiten» führt direk
 zur gewählten Partie.
 
 - **24 h vorher** öffnet die Ankündigung für den Vortag. Die App zeigt die empfohlene Postzeit in der Zeitzone des Spielplans. Sie veröffentlicht nichts automatisch. Die erste Szene zeigt Gegner, Logos, Spielort und Anpfiff. Unter **Kader bearbeiten** wählst du die Spieler, den Captain und den Libero für die zweite Szene aus. Das Video enthält immer beide Szenen.
-- **Spieltag** behält den neutralen Einstieg «Matchday.» und das Aufgebot. **Resultat** zeigt den Endstand sowie die aktualisierte Tabelle oder eine Punktebilanz.
-- Die fünf Vorlagen Classic, Spitzenspiel, Revanche, Comeback und Derby gestalten die erste Szene. Der Einstieg lässt sich überschreiben. Das freistehende Wrapped-Wappen sitzt oben in der Mitte.
+- **Spieltag** zeigt die Ankündigung ohne Hinweis zur Postzeit. **Resultat** zeigt den Endstand sowie die aktualisierte Tabelle oder eine Punktebilanz.
+- Die Standardvorlage **Original** verwendet die beiden Hallenbilder, das freistehende Wrapped-Wappen und die Schriften Oswald und Montserrat aus der früheren H1-Ankündigung. Der Datumsblock öffnet sich zum Kader. Die Namen stehen links, die Nummern rechts. Captain und Libero sind mit (C) und (L) markiert.
+- Spitzenspiel, Revanche, Comeback und Derby bleiben als weitere Vorlagen verfügbar. Der Einstieg lässt sich überschreiben.
 - Ein Spielerfoto bleibt lokal für die aktuelle Sitzung. Ein transparentes PNG lässt sich rechts platzieren. «Einfarbigen Hintergrund entfernen» entfernt ähnliche, von den Bildecken aus erreichbare Farben. Bei Hallenfotos empfiehlt sich die Hintergrundansicht.
 - Die Vorschau spielt die komplette Story inklusive Musik ab. «Bild» speichert die sichtbare Szene als PNG, «Teilen» öffnet das Teilen-Menü. Nach dem Rendern lassen sich MP4s speichern oder teilen.
-- Bricolage Grotesque und Montserrat werden lokal geladen. Open Sans dient der Bilderkennung. Lizenzen stehen neben den Schriften in `assets/fonts/`. Für Videos stehen zwei eigene Instrumentalstücke und «Ohne Musik» zur Verfügung.
+- **Arena** ist die neue Standardmusik. Bereits gespeicherte Musikwünsche bleiben erhalten. Unter Musik kannst du auch «Spannung», «Energie» oder «Ohne Musik» wählen.
+- Alle Schriften werden lokal geladen. Die weiteren Vorlagen verwenden Bricolage Grotesque und Montserrat. Open Sans dient der Bilderkennung. Lizenzen stehen neben den Schriften in `assets/fonts/`.
 
 ## Resultate
 
@@ -22,7 +24,7 @@ zur gewählten Partie.
 
 ## Videoexport
 
-Die Story dauert 13 Sekunden mit zwei Szenen à 6,5 Sekunden einschliesslich Übergang.
+Die Story dauert 13 Sekunden. Bei «Original» beginnt der Wechsel zum Kader beim Einsatz des Beats von «Arena» nach 6,1 Sekunden. Beide Szenen sind jeweils mindestens fünf Sekunden vollständig lesbar.
 Vor dem Speichern prüft die App alle 390 H.264-Frames, die Zeitangaben der MP4 und gegebenenfalls die AAC-Spur. Die Audiopakete liegen fertig kodiert vor. Das Rendern benötigt keinen Mikrofonzugriff und keine Echtzeitaufnahme.
 
 Für den Export benötigt der Browser einen H.264-Encoder über WebCodecs.

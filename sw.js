@@ -1,9 +1,10 @@
-const CACHE='matchday-mobile-v5-1-eve-roster';
+const CACHE='matchday-mobile-v5-2-original-arena';
 const ASSETS=[
   './','index.html','styles.css','data-store.js','vendor/mediabunny-1.61.3.min.js','video-export.js','app.js','data/app-data.json','manifest.webmanifest','icon.svg',
-  'assets/backgrounds/Halle.png','story-renderer.js','results.js','result-scan.js','result-editor.js','data/standings.json',
-  'assets/fonts/Bricolage.ttf','assets/fonts/Montserrat.woff','assets/fonts/OpenSans.ttf',
-  'assets/music/energie.m4a','assets/music/spannung.m4a',
+  'assets/backgrounds/Halle.png','assets/backgrounds/base_match.png','assets/backgrounds/base_roster.png',
+  'classic-story.js','story-renderer.js','results.js','result-scan.js','result-editor.js','data/standings.json',
+  'assets/fonts/Oswald.ttf','assets/fonts/Bricolage.ttf','assets/fonts/Montserrat.woff','assets/fonts/OpenSans.ttf',
+  'assets/music/arena.m4a','assets/music/energie.m4a','assets/music/spannung.m4a',
   'assets/logos/vbc_frauenfeld.png','assets/logos/wrapped_herren1.png',
   'assets/logos/volley_amriswil.png','assets/logos/volley_buetschwil.png',
   'assets/logos/stadtturnverein_wil.png','assets/logos/vbc_seuzach.png',

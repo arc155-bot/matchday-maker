@@ -380,7 +380,7 @@
     $('lineOne').placeholder=title[0];$('lineTwo').placeholder=title[1]||'Optional';
     return {m,res,pending};
   }
-  function logoForStory(img){
+  function logoForStory(img,white=false){
     if(!img?.width)return null;
     const c=document.createElement('canvas'),s=Math.min(1,450/Math.max(img.width,img.height));
     c.width=Math.max(1,Math.round(img.width*s));c.height=Math.max(1,Math.round(img.height*s));
@@ -393,7 +393,7 @@
     if(gaps>c.width*c.height*.08){
       for(let i=0;i<d.length;i+=4){
         const max=Math.max(d[i],d[i+1],d[i+2]);
-        if(max<85)d[i]=d[i+1]=d[i+2]=255;
+        if(white||max<85)d[i]=d[i+1]=d[i+2]=255;
         else if(max<185)for(let j=i;j<i+3;j++)d[j]=Math.round(d[j]*.72+70);
       }
       g.putImageData(pixels,0,0);
@@ -401,7 +401,8 @@
     return c;
   }
   const buildCanvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
-  const fonts=Promise.all(['48px Bricolage','500 36px Montserrat','700 40px Montserrat','800 48px Montserrat']
+  const fonts=Promise.all(['300 128px Oswald','500 100px Oswald','400 33px Montserrat','600 54px Montserrat',
+    '48px Bricolage','500 36px Montserrat','700 40px Montserrat','800 48px Montserrat']
     .map(font=>document.fonts.load(font))).catch(()=>{});
   function getScene(){
     if(sceneCache)return sceneCache;
@@ -409,14 +410,19 @@
     if(storyMode==='result'&&!res)throw Error('Bitte zuerst das Resultat bestätigen.');
     const custom=[$('lineOne').value.trim(),$('lineTwo').value.trim()];
     const headline=custom.some(Boolean)?(custom[0]?custom:[custom[1],'']):null;
+    const classic=!res&&m.type==='classic';
     const input={...m,res,headline,roster:orderedRoster(),coach:$('coach').value,photo,
       portrait:$('photoMode').value!=='background',venue:$('venue').value,address:$('address').value,
       club:$('ownTeam').value.replace(/ H?1$/i,'').toUpperCase(),
       league:m.competition.includes('Männer')?'HERREN 1   /   '+m.competition.split('·')[0].trim().toUpperCase():m.competition.toUpperCase(),
-      date:formatDate(m.date),time:$('time').value};
+      date:formatDate(m.date,classic),time:$('time').value};
     const artwork=m.teams.map(name=>getImage(teamLogoSrc(name)));
-    sceneCache=Promise.all([fonts,getImage(BACKGROUND_SRC),getImage(PROFILE_LOGO_SRC),...artwork])
-      .then(([,hall,crest,...pictures])=>MatchStory.prepare({...input,hall,crest,logos:pictures.map(logoForStory)},buildCanvas));
+    const match=classic?getImage('assets/backgrounds/base_match.png'):null;
+    const roster=classic?getImage('assets/backgrounds/base_roster.png'):null;
+    sceneCache=Promise.all([fonts,getImage(BACKGROUND_SRC),getImage(PROFILE_LOGO_SRC),match,roster,...artwork])
+      .then(([,hall,crest,baseMatch,baseRoster,...pictures])=>MatchStory.prepare({
+        ...input,hall,crest,baseMatch,baseRoster,logos:pictures.map(img=>logoForStory(img,classic))
+      },buildCanvas));
     return sceneCache;
   }
   async function draw(){
@@ -448,14 +454,19 @@
     playing=true;
     $('playBtn').textContent='Ⅱ';$('playBtn').setAttribute('aria-label','Anhalten');
     if(musicUrl()){
-      sound=new Audio(musicUrl());
-      sound.play().catch(e=>{if(playing&&e.name!=='AbortError')$('renderStatus').textContent='Ton nicht verfügbar. Musik prüfen oder «Ohne Musik» wählen.'});
+      const track=sound=new Audio(musicUrl());
+      track.play().catch(e=>{
+        if(!playing||sound!==track||e.name==='AbortError')return;
+        sound=null;
+        $('renderStatus').textContent='Ton nicht verfügbar. Musik prüfen oder «Ohne Musik» wählen.';
+      });
     }
     const start=performance.now();
     function tick(now){
       if(!playing)return;
-      const t=Math.max(0,(now-start)/1000);
-      if(t>=MatchStory.duration){stop();draw();return}
+      // Follow the audio clock, including on a slow first load of the track.
+      const t=sound?sound.currentTime:Math.max(0,(now-start)/1000);
+      if(sound?.ended||t>=MatchStory.duration){stop();draw();return}
       MatchStory.frame(ctx,scene,t);
       animation=requestAnimationFrame(tick);
     }
@@ -505,8 +516,12 @@
     }
     invalidateScene();draw();
   }
-  function formatDate(dateStr){
+  function formatDate(dateStr,compact=false){
     if(!dateStr)return '';
+    if(compact){
+      const day=new Intl.DateTimeFormat('de-CH',{weekday:'long',timeZone:'UTC'}).format(new Date(dateStr+'T12:00:00Z'));
+      return day.toUpperCase()+', '+dateStr.split('-').reverse().join('.');
+    }
     return new Intl.DateTimeFormat('de-CH',{weekday:'long',day:'2-digit',month:'long',year:'numeric',timeZone:'UTC'})
       .format(new Date(dateStr+'T12:00:00Z')).toUpperCase();
   }
@@ -699,7 +714,7 @@
     $('lineOne').value=$('lineTwo').value='';
     invalidateScene();changeScene('match');
   };
-  $('music').value=localStorage.getItem('md_music')??'spannung';
+  $('music').value=localStorage.getItem('md_music')??'arena';
   $('music').onchange=()=>{localStorage.setItem('md_music',$('music').value);invalidateScene();draw()};
   for(const id of ['lineOne','lineTwo'])$(id).oninput=()=>{invalidateScene();changeScene('match')};
   $('restoreTitle').onclick=()=>{$('lineOne').value=$('lineTwo').value='';invalidateScene();changeScene('match')};
