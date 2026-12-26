@@ -36,9 +36,9 @@ function render(n,options={},measure=()=>({width:100})){
         if(m.actualBoundingBoxRight==null)return;
         const l=x-m.actualBoundingBoxLeft,r=x+m.actualBoundingBoxRight;
         const cy=y+(m.actualBoundingBoxDescent-m.actualBoundingBoxAscent)/2;
-        ink.push({l,r,cx:(l+r)/2,cy});
+        ink.push({s,l,r,cx:(l+r)/2,cy,color:this.fillStyle});
       },
-      translate(){},beginPath(){},roundRect(){},fill(){},stroke(){},strokeText(){},
+      translate(){},beginPath(){},moveTo(){},lineTo(){},roundRect(){},fill(){},stroke(){},strokeText(){},
       fillRect(){},createLinearGradient:()=>({addColorStop(){}})};
     return {getContext:()=>g,labels,ink};
   };
@@ -77,8 +77,15 @@ test('original labels use visible bounds for the teams, date, coach and player c
   const [caption,name]=coach.canvas.ink;
   near((caption.l+name.r)/2,540);
   near(caption.cy,name.cy);
-  for(let i=0;i<20;i+=2){
-    const row=players.canvas.ink;
+  const row=players.canvas.ink.filter(x=>!x.s.startsWith('('));
+  const tags=players.canvas.ink.filter(x=>x.s.startsWith('('));
+  assert.deepEqual(tags.map(x=>x.s),['(C)','(L)']);
+  tags.forEach((tag,i)=>{
+    assert.equal(tag.color,'#d5adfb');
+    assert.ok(tag.l>row[i*2].r&&tag.r<row[i*2+1].l);
+    near(tag.cy,row[i*2].cy);
+  });
+  for(let i=0;i<row.length;i+=2){
     near(row[i].cy,row[i+1].cy);
     near(row[i].l,row[0].l);
     near(row[i+1].r,row[1].r);
@@ -89,14 +96,39 @@ test('fixture comes first, then the selected players with numbers, coach and rol
   const {one,two}=render(10);
   for(const s of ['MATCHDAY','HOME','AWAY','HEIMSPIEL','3. LIGA','14:00 UHR','OBERWIESEN','FRAUENFELD'])
     assert.ok(one.includes(s),s);
-  assert.ok(!one.includes('PLAYER 1 (C)'));
-  for(const s of ['KADER','COACH','COACH NAME','PLAYER 1 (C)','PLAYER 2 (L)'])
+  assert.ok(!one.includes('PLAYER 1'));
+  for(const s of ['KADER','COACH','COACH NAME','(C)','(L)'])
     assert.ok(two.includes(s),s);
   for(let i=1;i<=10;i++){
-    if(i>2)assert.ok(two.includes('PLAYER '+i));
+    assert.ok(two.includes('PLAYER '+i));
     assert.ok(two.includes(String(i)));
   }
   assert.ok(render(10,{own:1}).one.includes('AUSWÄRTSSPIEL'));
+});
+
+test('only the transition shows a lightning overlay and each row follows its soundtrack cue',()=>{
+  const {tracks}=require('../music.js');
+  for(const {id} of tracks){
+    const {scene}=render(10,{music:id}),c=scene.classic;
+    function capture(t){
+      const rows=[];
+      let bolt=0;
+      const g={globalAlpha:1,save(){},restore(){this.globalAlpha=1},beginPath(){},fill(){},stroke(){},roundRect(){},
+        drawImage(layer,...args){
+          if(layer===c.bolt)bolt=this.globalAlpha;
+          if(layer===c.players.canvas&&args.length===8)rows.push(args[1]/c.layout.step);
+        }};
+      story.frame(g,scene,t);
+      return {rows,bolt};
+    }
+    assert.equal(capture(6.1).bolt,0);
+    assert.ok(capture(6.27).bolt>.95);
+    assert.equal(capture(6.6).bolt,0);
+    c.layout.cues.forEach((hit,i)=>{
+      assert.ok(!capture(hit-.05).rows.includes(i));
+      assert.ok(capture(hit).rows.includes(i));
+    });
+  }
 });
 
 test('custom titles and presets keep the fixture context without repeating Morgen',()=>{

@@ -4,7 +4,43 @@ const fs=require('node:fs');
 const Media=global.Mediabunny=require('../vendor/mediabunny-1.61.3.min.js');
 const {musicPackets,inspectMP4}=require('../video-export.js');
 const {duration}=require('../story-renderer.js');
-for(const track of ['arena','spannung','energie'])test('AAC music and H.264 stay on one complete timeline: '+track,async t=>{
+const music=require('../music.js');
+test('each fixture remembers its own soundtrack and silence, including drafts',()=>{
+  const values=new Map();
+  const storage={getItem:key=>values.get(key)??null,setItem:(key,v)=>values.set(key,v),removeItem:key=>values.delete(key)};
+  const prefs=music.preferences(storage);
+  assert.equal(prefs.get('first').id,'hallenlicht');
+  values.set('md_music','arena');
+  prefs.set('first','heimspiel');
+  prefs.set('second','');
+  assert.equal(music.preferences(storage).get('first').id,'heimspiel');
+  assert.equal(prefs.get('second').id,'');
+  assert.equal(prefs.get('third').id,'arena');
+  prefs.set('','energie');
+  prefs.saveDraft('manual-42');
+  assert.equal(prefs.get('manual-42').id,'energie');
+  assert.equal(prefs.get('').id,'arena');
+  assert.equal(music.url(''),'');
+  assert.equal(music.url('unknown'),'');
+  assert.throws(()=>prefs.set('first','unknown'));
+  assert.equal(prefs.get('first').id,'heimspiel');
+});
+test('all five soundtracks are available offline and leave five seconds for complete rosters',()=>{
+  const cached=fs.readFileSync(require.resolve('../sw.js'),'utf8');
+  const choices=music.tracks.filter(track=>track.id);
+  assert.equal(choices.length,5);
+  assert.equal(new Set(choices.map(track=>track.hits.join())).size,5);
+  for(const {id,hits} of choices){
+    assert.ok(cached.includes("'"+music.url(id)+"'"));
+    for(const count of [1,5,10,12,14,21]){
+      const cues=music.rowCues(id,count);
+      assert.equal(cues.length,count);
+      assert.ok(cues.every((v,i)=>hits.includes(v)&&(!i||v>=cues[i-1])));
+      assert.ok(cues[0]-.04>=6.5&&cues.at(-1)+.16<=duration-5);
+    }
+  }
+});
+for(const {id:track} of music.tracks.filter(t=>t.id))test('AAC music and H.264 stay on one complete timeline: '+track,async t=>{
   const bytes=fs.readFileSync(require.resolve('../assets/music/'+track+'.m4a'));
   t.mock.method(global,'fetch',async()=>new Response(bytes));
   const music=await musicPackets(track,duration);

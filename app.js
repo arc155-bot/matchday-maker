@@ -84,6 +84,7 @@
     if (existing >= 0) parsedEvents[existing] = event;
     else parsedEvents.push(event);
     parsedEvents = Data.sortMatches(parsedEvents);
+    if(!selectedEventId)music.prefs.saveDraft(event.id);
     selectedEventId = event.id;
     persistEvents();
     populateEvents({ apply: false });
@@ -350,6 +351,7 @@
     applyEvent(idx);
   }
   function updateScreen(){
+    music.bind(selectedEventId);
     const m=fixture();
     const resultMode=storyMode==='result';
     const short=t=>t.replace(/^(VBC|VBR|VC|TV) /,'').replace(/ 1$/,'');
@@ -411,7 +413,7 @@
     const custom=[$('lineOne').value.trim(),$('lineTwo').value.trim()];
     const headline=custom.some(Boolean)?(custom[0]?custom:[custom[1],'']):null;
     const classic=!res&&m.type==='classic';
-    const input={...m,res,headline,roster:orderedRoster(),coach:$('coach').value,photo,
+    const input={...m,res,headline,roster:orderedRoster(),coach:$('coach').value,photo,music:music.id,
       portrait:$('photoMode').value!=='background',venue:$('venue').value,address:$('address').value,
       club:$('ownTeam').value.replace(/ H?1$/i,'').toUpperCase(),
       league:m.competition.includes('Männer')?'HERREN 1   /   '+m.competition.split('·')[0].trim().toUpperCase():m.competition.toUpperCase(),
@@ -438,8 +440,9 @@
       if(sceneRevision===rev&&!playing)MatchStory.frame(ctx,scene,previewMode==='match'?3:9.5);
     }catch(e){$('renderStatus').textContent='Vorschau: '+e.message}
   }
-  function musicUrl(){return $('music').value?'assets/music/'+$('music').value+'.m4a':''}
+  function musicUrl(){return StoryMusic.url(music.id)}
   function stop(){
+    music.stop();
     playing=false;
     if(sound){sound.pause();sound=null}
     cancelAnimationFrame(animation);
@@ -450,7 +453,7 @@
     if(!$('videoResult').hidden)$('videoPreview').pause();
     const rev=sceneRevision;
     const scene=await getScene();
-    if(sceneRevision!==rev||playing)return;
+    if(sceneRevision!==rev||playing||$('musicDialog').open)return;
     playing=true;
     $('playBtn').textContent='Ⅱ';$('playBtn').setAttribute('aria-label','Anhalten');
     if(musicUrl()){
@@ -703,8 +706,10 @@
   $('eveBtn').onclick=()=>setStoryMode('eve');
   $('announceBtn').onclick=()=>setStoryMode('day');
   $('resultBtn').onclick=()=>setStoryMode('result');
-  $('videoPreview').addEventListener('play',()=>{if(playing){stop();draw()}});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing){stop();draw()}});
+  $('videoPreview').addEventListener('play',()=>{music.stop();if(playing){stop();draw()}});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){music.stop();if(playing){stop();draw()}}
+  });
   $('playBtn').onclick=()=>play().catch(e=>{stop();$('renderStatus').textContent=e.message});
   $('previewMatchBtn').onclick=()=>changeScene('match');
   $('previewRosterBtn').onclick=()=>changeScene('roster');
@@ -714,8 +719,14 @@
     $('lineOne').value=$('lineTwo').value='';
     invalidateScene();changeScene('match');
   };
-  $('music').value=localStorage.getItem('md_music')??'arena';
-  $('music').onchange=()=>{localStorage.setItem('md_music',$('music').value);invalidateScene();draw()};
+  const music=StoryMusic.picker({
+    $,storage:localStorage,
+    beforeOpen(){
+      if(!$('videoResult').hidden)$('videoPreview').pause();
+      if(playing){stop();draw()}
+    },
+    changed(){invalidateScene();draw()}
+  });
   for(const id of ['lineOne','lineTwo'])$(id).oninput=()=>{invalidateScene();changeScene('match')};
   $('restoreTitle').onclick=()=>{$('lineOne').value=$('lineTwo').value='';invalidateScene();changeScene('match')};
   $('removePhoto').onclick=()=>{removePhoto();invalidateScene();draw()};
@@ -880,6 +891,7 @@
   });
   $('newEventBtn').addEventListener('click', () => {
     removePhoto();$('lineOne').value=$('lineTwo').value='';
+    music.prefs.clear('');
     selectedEventId = '';
     $('eventSelect').value = '';
     ['homeTeam', 'awayTeam', 'date', 'time', 'venue', 'address'].forEach(key => { $(key).value = ''; });
@@ -895,6 +907,7 @@
     if (!selectedEventId) { $('dataStatus').textContent = 'Bitte zuerst ein gespeichertes Spiel auswählen.'; return; }
     if(!confirm('Spiel auf diesem Gerät entfernen?'))return;
     parsedEvents = parsedEvents.filter(event => event.id !== selectedEventId);
+    music.prefs.clear(selectedEventId);
     selectedEventId = '';
     populateEvents();
     persistEvents();

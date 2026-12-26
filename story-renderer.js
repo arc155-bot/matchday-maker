@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const original=globalThis.ClassicStory || require('./classic-story.js');
+  const music=globalThis.StoryMusic || require('./music.js');
   const W=1080,H=1920, duration=13, purple='#d5acff', off='#fdfaff';
   const templates={
     classic:['MATCHDAY',''], top:['Spitzenspiel.',''], revenge:['Zeit für','Revanche.'],
@@ -91,9 +92,9 @@
       bar(g,-470,-4,940,8,'#b883fe');g.restore();
     }
     const centers=res?[191,889]:[272,808];
-    const size=res?184:212;
+    const size=res?184:234;
     centers.forEach((x,i)=>{
-      if(m.logos[i])fit(g,m.logos[i],x,853,res?size:292,size);
+      if(m.logos[i])fit(g,m.logos[i],x,853,res?size:316,size);
       else hero(g,m.teams[i].split(/\s+/).map(w=>w[0]).join('').toUpperCase(),x,853,86,off,190);
       paint(g,m.teams[i],res?(i?825:255):x,1050,42,{weight:760,width:res?420:424});
     });
@@ -147,7 +148,8 @@
     if(!n)return null;
     const boundary=i=>Math.round(607+i*step)-1;
     const bands=[[0,0,boundary(0)]];
-    for(let i=0;i<count;i++)bands.push([.7*(i+1)/count,boundary(i),boundary(i+1)]);
+    const cues=music.rowCues(m.music,count);
+    for(let i=0;i<count;i++)bands.push([0,boundary(i),boundary(i+1),cues[i]]);
     bands.push([0,boundary(count),H]);
     return bands;
   }
@@ -208,8 +210,8 @@
     const layer=second?b:a;
     if(second&&scene.shade)bar(g,0,0,W,H,'#0b0519aa');
     const squad=second&&scene.rosterBands;
-    for(const [delay,y,end] of squad||defaultBands){
-      const v=Math.min(1,Math.max(0,(u+.22-delay)/.55));
+    for(const [delay,y,end,hit] of squad||defaultBands){
+      const v=Math.min(1,Math.max(0,hit?(t-hit+.04)/.2:(u+.22-delay)/.55));
       const progress=1-(1-v)**3;
       if(!progress)continue;
       g.save();g.globalAlpha=progress;

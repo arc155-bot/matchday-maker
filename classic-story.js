@@ -2,6 +2,7 @@
    Use small cropped layers so a long squad doesn't require a full canvas per name. */
 (() => {
   'use strict';
+  const music=globalThis.StoryMusic || require('./music.js');
   const W=1080,H=1920,accent='#a855f7',electric='#d5adfb';
   const fonts={light:'300 SIZEpx Oswald, sans-serif',display:'500 SIZEpx Oswald, sans-serif',
     regular:'400 SIZEpx Montserrat, sans-serif',name:'600 SIZEpx Montserrat, sans-serif',
@@ -42,6 +43,7 @@
     }
     g.fillStyle=color;
     g.fillText(text,x,y);
+    return x+bounds.right;
   }
   function box(g,x,y,w,h,r,fill,border,width=2){
     g.beginPath();g.roundRect(x,y,w,h,r);
@@ -107,7 +109,7 @@
       box(g,x-135,704,270,270,28,'#05010c46','#ffffffe2',4);
       box(g,x-123,716,246,246,19,null,'#d5adfb69');
       const img=m.logos[i];
-      if(img)picture(g,img,x,839,img.width>img.height*1.3?205:174,174);
+      if(img)picture(g,img,x,839,img.width>img.height*1.3?224:202,202);
       else label(g,names[i].split(/\s+/).map(s=>s[0]).join(''),x,839,'display',64,200);
       label(g,names[i],x,1062,'name',size,width,'#fff','center','HO');
     });
@@ -148,20 +150,39 @@
       const width=cols===1?670:434;
       const y=548+step*row;
       g.fillStyle='rgba(255,255,255,.118)';g.fillRect(left,y+step-5,width,2);
-      const name=p.name.toUpperCase()+(p.role?' ('+p.role+')':'');
+      const name=p.name.toUpperCase();
+      const role=p.role?'('+p.role+')':'';
       const margin=cols===1?24:10;
       const cy=y+step/2-4;
-      label(g,name,left+margin,cy,'name',Math.min(cols===1?57:38,step*.50),
-        width-2*margin-(cols===1?130:75),'#fff','left','HO');
+      const available=width-2*margin-(cols===1?130:75);
+      const size=sizeFor(g,[role?name+' '+role:name],'name',Math.min(cols===1?57:38,step*.50),available);
+      g.font=font('name',size);
+      const gap=size*.26;
+      const tagWidth=role?metrics(g,role).width:0;
+      const right=label(g,name,left+margin,cy,'name',size,
+        Math.max(1,available-(role?tagWidth+gap:0)),'#fff','left','HO');
+      if(role)label(g,role,right+gap,cy,'name',size,tagWidth+1,electric,'left','HO');
       label(g,p.number??'',left+width-margin,cy,'display',
         Math.min(cols===1?58:42,step*.52),cols===1?98:64,'#fff','right','08');
     });
+  }
+  function lightning(create){
+    // Trace the bolt already present in the two 1080 x 1920 H1 backgrounds.
+    const canvas=create(410,580),g=canvas.getContext('2d');
+    g.translate(-670,0);
+    g.beginPath();g.moveTo(980,-20);
+    for(const [x,y] of [[890,125],[925,190],[798,326],[842,390],[720,520]])g.lineTo(x,y);
+    g.lineJoin='round';g.lineCap='round';
+    for(const [width,color,blur] of [[16,'#ae47ff57',32],[8,'#ce93ffbd',15],[3,'#fffcff',5]]){
+      g.strokeStyle=color;g.shadowColor=accent;g.shadowBlur=blur;g.lineWidth=width;g.stroke();
+    }
+    return canvas;
   }
   function prepare(m,create){
     const cols=m.roster.length>14?2:1;
     const count=Math.ceil(m.roster.length/cols);
     const step=Math.min(126,Math.floor(1088/Math.max(1,count)));
-    const layout={count,cols,step};
+    const layout={count,cols,step,cues:music.rowCues(m.music,count)};
     const left=cols===1?170:54;
     const panel=[left,530,W-2*left,42+step*Math.max(1,count)];
     function layer(y,end,draw){
@@ -171,6 +192,7 @@
     }
     return {
       match:background(m,create,false),roster:background(m,create,true),crest:m.crest,
+      bolt:lightning(create),
       header:layer(286,640,g=>header(g,m)),
       teams:layer(680,1150,g=>matchup(g,m)),
       info:layer(1190,1715,g=>details(g,m)),
@@ -204,7 +226,6 @@
     g.restore();
   }
   function frame(g,scene,t){
-    // Arena has a short drum fill, then a downbeat at 6.10 seconds.
     const move=ease(progress(t,6.10,6.63));
     const fade=1-ease(progress(t,6.08,6.29));
     if(move<1){
@@ -213,6 +234,10 @@
     }
     if(move>0){
       g.save();g.globalAlpha=move;g.drawImage(scene.roster,0,0);g.restore();
+    }
+    if(t>6.14&&t<6.56){
+      const pulse=ease(progress(t,6.14,6.27))*(1-ease(progress(t,6.27,6.56)));
+      g.save();g.globalAlpha=pulse;g.drawImage(scene.bolt,670,0);g.restore();
     }
     picture(g,scene.crest,540,212,144,144);
     if(fade>0){
@@ -229,12 +254,11 @@
     const coach=ease(progress(t,6.5,6.81));
     show(g,scene.title,title,26*(1-title));
     show(g,scene.coach,coach,16*(1-coach));
-    const {count,step}=scene.layout;
-    if(t>=7.94||!count)show(g,scene.players,coach);
+    const {count,step,cues}=scene.layout;
+    if(!count||t>=cues[count-1]+.16)show(g,scene.players,coach);
     else for(let i=0;i<count;i++){
-      const start=6.63+i/Math.max(1,count-1)*1.03;
-      const p=1-(1-progress(t,start,start+.28))**3;
-      show(g,scene.players,p,20*(1-p),[i*step,step]);
+      const p=1-(1-progress(t,cues[i]-.04,cues[i]+.16))**3;
+      show(g,scene.players,p,15*(1-p),[i*step,step]);
     }
   }
   const api={prepare,frame};

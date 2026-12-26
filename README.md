@@ -11,7 +11,9 @@ zur gewählten Partie.
 - Spitzenspiel, Revanche, Comeback und Derby bleiben als weitere Vorlagen verfügbar. Der Einstieg lässt sich überschreiben.
 - Ein Spielerfoto bleibt lokal für die aktuelle Sitzung. Ein transparentes PNG lässt sich rechts platzieren. «Einfarbigen Hintergrund entfernen» entfernt ähnliche, von den Bildecken aus erreichbare Farben. Bei Hallenfotos empfiehlt sich die Hintergrundansicht.
 - Die Vorschau spielt die komplette Story inklusive Musik ab. «Bild» speichert die sichtbare Szene als PNG, «Teilen» öffnet das Teilen-Menü. Nach dem Rendern lassen sich MP4s speichern oder teilen.
-- **Arena** ist die neue Standardmusik. Bereits gespeicherte Musikwünsche bleiben erhalten. Unter Musik kannst du auch «Spannung», «Energie» oder «Ohne Musik» wählen.
+- Unter **Musik für dieses Spiel** kannst du «Hallenlicht», «Heimspiel», «Arena», «Energie» und «Spannung» direkt vorhören. Mit ▶ startest oder stoppst du die Hörprobe. Erst ein Tipp auf den Titel übernimmt ihn für die Vorschau und den Videoexport. «Ohne Musik» erstellt ein stummes Video.
+- Die Auswahl gilt für alle Storys derselben Partie und bleibt auf diesem Gerät gespeichert. Neue Partien nutzen deine bisherige Musikpräferenz, sonst «Hallenlicht». Den alten Standard kannst du weiterhin bei jedem Spiel individuell ändern.
+- Die Mannschaftslogos sind grösser. Beim Wechsel zum Kader leuchtet in «Original» der Blitz oben rechts kurz auf. Captain (C) und Libero (L) sind violett markiert. Die Spielereinblendungen folgen dem Rhythmus des gewählten Titels. Ohne Musik erscheinen die Zeilen in gleichmässigen Abständen.
 - Alle Schriften werden lokal geladen. Die weiteren Vorlagen verwenden Bricolage Grotesque und Montserrat. Open Sans dient der Bilderkennung. Lizenzen stehen neben den Schriften in `assets/fonts/`.
 
 ## Resultate
@@ -24,7 +26,7 @@ zur gewählten Partie.
 
 ## Videoexport
 
-Die Story dauert 13 Sekunden. Bei «Original» beginnt der Wechsel zum Kader beim Einsatz des Beats von «Arena» nach 6,1 Sekunden. Beide Szenen sind jeweils mindestens fünf Sekunden vollständig lesbar.
+Die Story dauert 13 Sekunden. Bei «Original» beginnt der Wechsel zum Kader nach 6,1 Sekunden. Beide Szenen sind jeweils mindestens fünf Sekunden vollständig lesbar.
 Vor dem Speichern prüft die App alle 390 H.264-Frames, die Zeitangaben der MP4 und gegebenenfalls die AAC-Spur. Die Audiopakete liegen fertig kodiert vor. Das Rendern benötigt keinen Mikrofonzugriff und keine Echtzeitaufnahme.
 
 Für den Export benötigt der Browser einen H.264-Encoder über WebCodecs.

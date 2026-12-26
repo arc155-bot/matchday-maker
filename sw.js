@@ -1,9 +1,10 @@
-const CACHE='matchday-mobile-v5-3-text-placement';
+const CACHE='matchday-mobile-v5-4-music';
 const ASSETS=[
   './','index.html','styles.css','data-store.js','vendor/mediabunny-1.61.3.min.js','video-export.js','app.js','data/app-data.json','manifest.webmanifest','icon.svg',
   'assets/backgrounds/Halle.png','assets/backgrounds/base_match.png','assets/backgrounds/base_roster.png',
-  'classic-story.js','story-renderer.js','results.js','result-scan.js','result-editor.js','data/standings.json',
+  'music.js','classic-story.js','story-renderer.js','results.js','result-scan.js','result-editor.js','data/standings.json',
   'assets/fonts/Oswald.ttf','assets/fonts/Bricolage.ttf','assets/fonts/Montserrat.woff','assets/fonts/OpenSans.ttf',
+  'assets/music/hallenlicht.m4a','assets/music/heimspiel.m4a',
   'assets/music/arena.m4a','assets/music/energie.m4a','assets/music/spannung.m4a',
   'assets/logos/vbc_frauenfeld.png','assets/logos/wrapped_herren1.png',
   'assets/logos/volley_amriswil.png','assets/logos/volley_buetschwil.png',

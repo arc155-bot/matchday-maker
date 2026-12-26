@@ -73,9 +73,13 @@
         <label>Vorlage
           <select id="template"><option value="classic">Original</option><option value="top">Spitzenspiel</option><option value="revenge">Revanche</option><option value="comeback">Comeback</option><option value="derby">Derby</option></select>
         </label>
-        <label>Musik
-          <select id="music"><option value="arena">Arena</option><option value="spannung">Spannung</option><option value="energie">Energie</option><option value="">Ohne Musik</option></select>
-        </label>
+        <div class="music-field">
+          <span id="musicLabel">Musik für dieses Spiel</span>
+          <button id="music" type="button" aria-haspopup="dialog" aria-controls="musicDialog" aria-labelledby="musicLabel trackName">
+            <span id="trackName"></span>
+            <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 8v4m4-8v12m4-14v16m4-12v8m4-6v4"/></svg>
+          </button>
+        </div>
       </div>
       <details id="rosterPanel"><summary>Kader bearbeiten <span id="playerCount"></span></summary>
         <div class="row apart"><strong>Wer ist dabei?</strong><div class="tiny-actions">
@@ -121,6 +125,12 @@
       <button id="sharePngBtn" class="secondary" title="Aktuelles Bild teilen">Teilen</button>
     </section>
   </main>
+  <dialog id="musicDialog" aria-labelledby="musicTitle" aria-describedby="musicHint">
+    <div class="row apart bar"><h2 id="musicTitle">Musik auswählen</h2><button type="button" class="ghost" id="closeMusic" aria-label="Schliessen">✕</button></div>
+    <p id="musicHint" class="hint">Mit ▶ vorhören. Tippe auf den Titel, um ihn für dieses Spiel zu speichern.</p>
+    <div id="trackList"></div>
+    <p class="hint" id="musicStatus" role="status"></p>
+  </dialog>
   <dialog id="settings">
     <div class="row apart bar"><h2>Einstellungen</h2><button class="ghost" id="closeSettings" aria-label="Schliessen">✕</button></div>
     <details id="matchEdit"><summary>Spiel bearbeiten</summary>
@@ -200,6 +210,7 @@
   <script src="results.js"></script>
   <script src="result-scan.js"></script>
   <script src="result-editor.js"></script>
+  <script src="music.js"></script>
   <script src="classic-story.js"></script>
   <script src="story-renderer.js"></script>
   <script src="vendor/mediabunny-1.61.3.min.js"></script>
