@@ -75,28 +75,30 @@
     g.fillStyle=light;g.fillRect(0,0,256,256);
     return sprite;
   }
-  function illuminate(g,sprite,elapsed=null){
-    // Bake the steady light into both backgrounds. Only draw the brief
-    // switch-on over the first few frames, using the same sprite for each lamp.
+  // Both photographs have the same steady light. The opening and the
+  // transition add light at the same coordinates, behind all lettering.
+  function illuminate(g,sprite,rowPower=()=>.23,reflection=0){
     g.save();
     g.globalCompositeOperation='lighter';
     lamps.forEach((row,i)=>{
-      let power=.23;
-      if(elapsed!==null){
-        const t=elapsed-i*.058;
-        power=ease(progress(t,0,.07))*(1-ease(progress(t,.10,.64)));
-      }
+      const power=rowPower(i);
       if(!power)return;
       g.globalAlpha=power*(1-i*.085);
       for(const [x,y,r] of row)g.drawImage(sprite,x-r,y-r,2*r,2*r);
     });
-    // The two long reflections in the parquet catch the light a little later.
-    if(elapsed>.12&&elapsed<.90){
-      g.globalAlpha=.23*ease(progress(elapsed,.12,.37))*(1-ease(progress(elapsed,.37,.90)));
+    if(reflection>0){
+      g.globalAlpha=reflection;
       g.drawImage(sprite,261,1200,280,880);
       g.drawImage(sprite,588,1250,208,720);
     }
     g.restore();
+  }
+  function switchOn(g,sprite,elapsed){
+    const reflection=.23*ease(progress(elapsed,.12,.37))*(1-ease(progress(elapsed,.37,.90)));
+    illuminate(g,sprite,i=>{
+      const t=elapsed-i*.058;
+      return ease(progress(t,0,.07))*(1-ease(progress(t,.10,.64)));
+    },reflection);
   }
   function background(m,create,roster,sprite){
     const out=create(W,H),g=out.getContext('2d');
@@ -294,10 +296,16 @@
       g.globalAlpha=.91*(1-ease(progress(elapsed,0,.5)));
       g.fillStyle='#030109';g.fillRect(0,0,W,H);g.globalAlpha=1;
     }
-    if(scene.lights&&elapsed>0&&elapsed<1)illuminate(g,scene.lights,elapsed);
+    if(scene.lights&&elapsed>0&&elapsed<1)switchOn(g,scene.lights,elapsed);
     if(t>6.14&&t<6.56){
-      const pulse=ease(progress(t,6.14,6.27))*(1-ease(progress(t,6.27,6.56)));
-      g.globalAlpha=pulse;g.drawImage(scene.bolt,670,0);
+      const strike=ease(progress(t,6.14,6.27));
+      // All rows peak with the bolt, then settle before the first player.
+      if(scene.lights&&t<6.50){
+        const pulse=strike*(1-ease(progress(t,6.27,6.50)));
+        illuminate(g,scene.lights,()=>pulse,.22*pulse);
+      }
+      g.globalAlpha=strike*(1-ease(progress(t,6.27,6.56)));
+      g.drawImage(scene.bolt,670,0);
     }
     g.restore();
   }

@@ -170,6 +170,24 @@ test('the hall zoom stops before the squad and never moves the crest, teams or t
   }
 });
 
+test('all ceiling lamps pulse with the bolt and settle before any roster cue',()=>{
+  for(const {id} of require('../music.js').tracks){
+    const {scene}=render(10,{music:id,baseMatch:{},baseRoster:{}});
+    const c=scene.classic;
+    const pulse=t=>captureFrame(scene,t).images.filter(i=>i.layer===c.lights);
+    const peak=pulse(6.27),bolt=captureFrame(scene,6.27).get(c.bolt);
+    const rising=pulse(6.20),falling=pulse(6.40);
+    assert.equal(peak.filter(i=>i.args[2]===i.args[3]).length,16);
+    assert.equal(peak.filter(i=>i.args[2]!==i.args[3]).length,2);
+    assert.equal(peak[0].opacity,bolt.opacity);
+    peak.forEach((light,i)=>{
+      assert.deepEqual(light.camera,bolt.camera);
+      assert.ok(light.opacity>rising[i].opacity&&light.opacity>falling[i].opacity);
+    });
+    for(const t of [6.10,6.14,6.50,c.layout.cues[0]-.04,8,12.97])assert.equal(pulse(t).length,0);
+  }
+});
+
 test('only the transition shows a lightning overlay and each row follows its soundtrack cue',()=>{
   const {tracks}=require('../music.js');
   for(const {id} of tracks){
