@@ -72,9 +72,14 @@
     hero(g,lines[0],x,418,118,off,width,align);
     hero(g,lines[1],x,561,155,purple,width,align);
   }
+  function suggestedHeadline(m){
+    if(m.res)return m.res.copy.headline;
+    if(m.eve&&m.type==='classic')return ['Morgen ist','Matchday.'];
+    return templates[m.type] || templates.classic;
+  }
   function first(g,m){
     const res=m.res;
-    let lines=m.headline || res?.copy.headline || templates[m.type] || templates.classic;
+    const lines=m.headline || suggestedHeadline(m);
     headline(g,lines,m);
     if(m.type==='derby'&&!res){
       g.save();g.translate(540,855);g.rotate(.26);
@@ -85,21 +90,24 @@
       g.save();g.translate(537,679);g.rotate(-.025);
       bar(g,-470,-4,940,8,'#b883fe');g.restore();
     }
-    const centers=res?[191,889]:[253,827];
+    const centers=res?[191,889]:[272,808];
     const size=res?184:212;
     centers.forEach((x,i)=>{
-      if(m.logos[i])fit(g,m.logos[i],x,853,size,size);
+      if(m.logos[i])fit(g,m.logos[i],x,853,res?size:292,size);
       else hero(g,m.teams[i].split(/\s+/).map(w=>w[0]).join('').toUpperCase(),x,853,86,off,190);
-      paint(g,m.teams[i],res?(i?825:255):x,1050,42,{weight:760,width:res?420:456});
+      paint(g,m.teams[i],res?(i?825:255):x,1050,42,{weight:760,width:res?420:424});
     });
     if(res){
       hero(g,res.score.wins[0],422,850,264);
       hero(g,':',540,842,202,'#ede3f6');
       hero(g,res.score.wins[1],658,850,264,purple);
     }else hero(g,'VS',540,851,78,purple);
-    const label=res?res.copy.kind.toUpperCase():m.own===0?'HEIMSPIEL':'AUSWÄRTSSPIEL';
-    bar(g,72,1183,200,3,purple);bar(g,808,1183,200,3,purple);
-    paint(g,label,540,1183,41,{width:490,weight:800});
+    const tomorrow=m.eve&&!res&&!/\bmorgen\b/i.test(lines.join(' '));
+    const game=m.own===0?'HEIMSPIEL':'AUSWÄRTSSPIEL';
+    const label=res?res.copy.kind.toUpperCase():(tomorrow?'MORGEN  ·  ':'')+game;
+    const edge=tomorrow?128:200;
+    bar(g,72,1183,edge,3,purple);bar(g,1008-edge,1183,edge,3,purple);
+    paint(g,label,540,1183,41,{width:890-2*edge,weight:800});
     if(res){
       const num=res.score.sets.length,step=Math.min(240,960/num);
       res.score.sets.forEach((pair,i)=>{
@@ -119,8 +127,12 @@
   }
   function roster(g,m){
     const n=m.roster.length;
-    hero(g,'Aufgebot.',65,419,146,off,950,'left');
-    paint(g,m.coach?'Coach  ·  '+m.coach:'',71,546,39,{align:'left',color:purple});
+    if(m.eve){
+      hero(g,'Unser',65,419,155,off,421,'left');
+      hero(g,'Kader.',506,419,155,purple,508,'left');
+    }else hero(g,'Aufgebot.',65,419,146,off,950,'left');
+    paint(g,m.coach?'Coach  ·  '+m.coach:'',71,546,39,{width:650,align:'left',color:purple});
+    if(n)paint(g,n+' SPIELER',1008,546,30,{width:254,align:'right',color:'#e2d8ed'});
     const cols=n>14?2:1, count=Math.ceil(n/cols), step=Math.min(128,1060/Math.max(count,1));
     const width=cols===1?945:448;
     if(!n)paint(g,'Spieler auswählen',540,900,52);
@@ -131,6 +143,13 @@
       paint(g,p.name,x+(cols===1?128:83),y+step*.5,Math.min(cols===1?53:37,step*.58),{align:'left',width:cols===1?595:302,weight:725});
       if(p.role)paint(g,cols===2?p.role:p.role==='C'?'CAPTAIN':'LIBERO',x+width-8,y+step*.51,Math.min(29,step*.48),{color:purple,align:'right',width:cols===1?192:44});
     });
+    // Keep both columns in sync and leave at least five seconds for the full squad.
+    if(!n)return null;
+    const boundary=i=>Math.round(607+i*step)-1;
+    const bands=[[0,0,boundary(0)]];
+    for(let i=0;i<count;i++)bands.push([.7*(i+1)/count,boundary(i),boundary(i+1)]);
+    bands.push([0,boundary(count),H]);
+    return bands;
   }
   function summary(g,m,create){
     const {score,table,copy}=m.res;
@@ -174,21 +193,26 @@
     const planes=Array.from({length:4},()=>create(W,H));
     const [bg,profile,one,two]=planes.map(c=>c.getContext('2d'));
     backdrop(bg,m);badge(profile,m);first(one,m);
-    if(m.photo)bar(two,0,0,W,H,'#0b0519aa');
-    const ranking=m.res?summary(two,m,create):roster(two,m);
-    return {planes,ranking};
+    const ranking=m.res?summary(two,m,create):null;
+    const rosterBands=m.res?null:roster(two,m);
+    return {planes,ranking,rosterBands,shade:!!m.photo};
   }
+  const defaultBands=[[0,0,700],[.16,700,1110],[.32,1110,H]];
   function frame(g,scene,t){
     const [bg,profile,a,b]=scene.planes, second=t>=duration/2;
     const u=t-(second?duration/2:0);
     const zoom=1+.041*t/duration;
     g.drawImage(bg,(1-zoom)*W/2,(1-zoom)*H/2,W*zoom,H*zoom);
     const layer=second?b:a;
-    for(const [i,y,end] of [[0,0,700],[1,700,1110],[2,1110,H]]){
-      const v=Math.min(1,Math.max(0,(u+.22-.16*i)/.55));
+    if(second&&scene.shade)bar(g,0,0,W,H,'#0b0519aa');
+    const squad=second&&scene.rosterBands;
+    for(const [delay,y,end] of squad||defaultBands){
+      const v=Math.min(1,Math.max(0,(u+.22-delay)/.55));
       const progress=1-(1-v)**3;
+      if(!progress)continue;
       g.save();g.globalAlpha=progress;
-      g.drawImage(layer,0,y,W,end-y,0,y+22*(1-progress),W,end-y);
+      const shift=1-progress;
+      g.drawImage(layer,0,y,W,end-y,squad?-40*shift:0,y+(squad?0:22*shift),W,end-y);
       g.restore();
     }
     if(second && scene.ranking){
@@ -211,7 +235,7 @@
       }
     }
   }
-  const api={duration,prepare,frame,templates};
+  const api={duration,prepare,frame,templates,suggestedHeadline};
   globalThis.MatchStory=api;
   if(typeof module!=='undefined')module.exports=api;
 })();

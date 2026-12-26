@@ -38,6 +38,9 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-templat
 .hint:not(:empty){margin:10px 0;overflow-wrap:anywhere}
 nav{display:flex;background:#23212d;border-radius:14px;gap:4px;padding:4px;margin-top:12px}
 nav button,.tabs button,.video-result-actions button{flex:1;background:none;color:var(--muted)}
+nav button{padding-inline:4px}
+#eveBtn{flex:1.25}
+#postTime{margin:9px 0 0;text-align:center;color:var(--accent);font-size:12px;font-weight:640}
 #preview{grid-area:preview;align-self:start;position:sticky;top:16px;margin:auto;width:min(100%,max(310px,40svh))}
 .stage{position:relative}
 canvas{display:block;aspect-ratio:9/16;width:100%;background:#120921;border-radius:17px;border:1px solid #ffffff25;box-shadow:0 14px 36px #0005}

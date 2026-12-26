@@ -27,7 +27,12 @@
       <div class="match-picker"><h2 id="fixture"></h2>
         <select id="eventSelect" aria-label="Spiel auswählen"></select></div>
       <div class="row apart"><span id="when"></span><button class="link" id="editBtn">Bearbeiten</button></div>
-      <nav><button id="announceBtn" aria-pressed="true">Ankündigung</button><button id="resultBtn" aria-pressed="false">Resultat</button></nav>
+      <nav aria-label="Zeitpunkt der Story">
+        <button id="eveBtn" aria-pressed="true">24 h vorher</button>
+        <button id="announceBtn" aria-pressed="false">Spieltag</button>
+        <button id="resultBtn" aria-pressed="false">Resultat</button>
+      </nav>
+      <p id="postTime" role="status" hidden></p>
     </section>
     <section id="preview">
       <div class="stage">
@@ -36,7 +41,7 @@
       </div>
       <div class="row tabs">
         <button id="previewMatchBtn" aria-pressed="true">01 · Spiel</button>
-        <button id="previewRosterBtn" aria-pressed="false">02 · Aufgebot</button>
+        <button id="previewRosterBtn" aria-pressed="false">02 · Kader</button>
       </div>
     </section>
     <section id="studio">
@@ -72,7 +77,7 @@
           <select id="music"><option value="spannung">Spannung</option><option value="energie">Energie</option><option value="">Ohne Musik</option></select>
         </label>
       </div>
-      <details id="rosterPanel"><summary>Aufgebot <span id="playerCount"></span></summary>
+      <details id="rosterPanel"><summary>Kader bearbeiten <span id="playerCount"></span></summary>
         <div class="row apart"><strong>Wer ist dabei?</strong><div class="tiny-actions">
             <button id="selectAllBtn" class="tiny secondary" type="button">Alle</button>
             <button id="selectNoneBtn" class="tiny secondary" type="button">Keine</button>

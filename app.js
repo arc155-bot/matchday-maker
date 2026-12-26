@@ -18,7 +18,7 @@
   let scheduleSource = { ...projectData.source };
 
   const imageCache = new Map();
-  let playing=false,animation=0,sound=null,resultMode=false;
+  let playing=false,animation=0,sound=null,storyMode='eve';
   let photo=null,originalPhoto=null;
   let previewMode = 'match';
   let installPrompt = null;
@@ -339,7 +339,7 @@
   function fixture(){
     const teams=[$('homeTeam').value.trim(),$('awayTeam').value.trim()];
     const own=isOwnHome()?0:1;
-    return {teams,own,date:$('date').value,type:$('template').value,competition:$('competition').value,
+    return {teams,own,eve:storyMode==='eve',date:$('date').value,type:$('template').value,competition:$('competition').value,
       hasOwn:sameTeam(teams[own],$('ownTeam').value)&&!sameTeam(teams[1-own],$('ownTeam').value)};
   }
   function showNext(){
@@ -351,12 +351,17 @@
   }
   function updateScreen(){
     const m=fixture();
+    const resultMode=storyMode==='result';
     const short=t=>t.replace(/^(VBC|VBR|VC|TV) /,'').replace(/ 1$/,'');
     $('fixture').textContent=m.teams.map(t=>short(t)||'Team').join(' – ');
     $('when').textContent=[m.date.split('-').reverse().join('.'),$('time').value,$('venue').value].filter(Boolean).join(' · ');
     $('playerCount').textContent=players.filter(p=>p.selected).length+' / '+players.length;
-    $('announceBtn').setAttribute('aria-pressed',!resultMode);
+    $('eveBtn').setAttribute('aria-pressed',m.eve);
+    $('announceBtn').setAttribute('aria-pressed',storyMode==='day');
     $('resultBtn').setAttribute('aria-pressed',resultMode);
+    const post=m.eve&&Data.announcementTime(m.date,$('time').value,projectData.timezone);
+    $('postTime').hidden=!post;
+    $('postTime').textContent=post?'Posten am '+post.date.split('-').reverse().join('.')+' um '+post.time+' Uhr':'';
     $('results').hidden=!resultMode;
     $('rosterPanel').hidden=resultMode;
     $('previewMatchBtn').textContent=resultMode?'01 · Endstand':'01 · Spiel';
@@ -364,14 +369,14 @@
     $('previewRosterBtn').setAttribute('aria-pressed',previewMode==='roster');
     resultEditor.sync();
     const res=resultMode?resultEditor.get():null;
-    $('previewRosterBtn').textContent=resultMode?(res?.table?'02 · Tabelle':'02 · Punkte'):'02 · Aufgebot';
+    $('previewRosterBtn').textContent=resultMode?(res?.table?'02 · Tabelle':'02 · Punkte'):'02 · Kader';
     const pending=resultMode&&!res;
     for(const id of ['preview','stylePanel','rosterPanel','renderVideoBtn','exportPngBtn','sharePngBtn']){
       $(id).hidden=pending || (id==='rosterPanel'&&resultMode);
     }
     $('studio').querySelector('.grid2').hidden=pending;
     document.querySelector('.export').hidden=pending;
-    const title=res?.copy.headline||MatchStory.templates[m.type];
+    const title=MatchStory.suggestedHeadline({...m,res});
     $('lineOne').placeholder=title[0];$('lineTwo').placeholder=title[1]||'Optional';
     return {m,res,pending};
   }
@@ -400,8 +405,8 @@
     .map(font=>document.fonts.load(font))).catch(()=>{});
   function getScene(){
     if(sceneCache)return sceneCache;
-    const m=fixture(),res=resultMode?resultEditor.get():null;
-    if(resultMode&&!res)throw Error('Bitte zuerst das Resultat bestätigen.');
+    const m=fixture(),res=storyMode==='result'?resultEditor.get():null;
+    if(storyMode==='result'&&!res)throw Error('Bitte zuerst das Resultat bestätigen.');
     const custom=[$('lineOne').value.trim(),$('lineTwo').value.trim()];
     const headline=custom.some(Boolean)?(custom[0]?custom:[custom[1],'']):null;
     const input={...m,res,headline,roster:orderedRoster(),coach:$('coach').value,photo,
@@ -418,7 +423,7 @@
     updateHomeAway();
     const state=updateScreen();
     if(state.pending)return;
-    const missing=!resultMode && !players.some(p=>p.selected);
+    const missing=storyMode!=='result' && !players.some(p=>p.selected);
     $('renderVideoBtn').disabled=missing || document.querySelector('main').inert;
     $('renderVideoBtn').textContent=missing?'Spieler auswählen':'Video erstellen · 13 s';
     const rev=sceneRevision;
@@ -459,9 +464,9 @@
   function changeScene(mode){
     stop();previewMode=mode;draw();
   }
-  function setResultMode(on){
-    if(resultMode===on)return;
-    resultMode=on;previewMode='match';
+  function setStoryMode(mode){
+    if(storyMode===mode)return;
+    storyMode=mode;previewMode='match';
     $('lineOne').value=$('lineTwo').value='';
     $('rosterPanel').open=false;
     invalidateScene();draw();
@@ -605,7 +610,7 @@
     button.disabled = true;
     stop();
     const rev=sceneRevision;
-    const mode=resultMode?'resultat':'matchday';
+    const mode={result:'resultat',eve:'matchday-vortag',day:'matchday'}[storyMode];
     const track=musicUrl();
     document.querySelector('main').inert=true;
     $('settingsBtn').disabled=true;
@@ -679,15 +684,16 @@
   $('settingsBtn').onclick=()=>$('settings').showModal();
   $('closeSettings').onclick=()=>$('settings').close();
   $('editBtn').onclick=()=>{$('matchEdit').open=true;$('settings').showModal();$('settings').scrollTop=0};
-  $('nextBtn').onclick=()=>{setResultMode(false);showNext()};
-  $('announceBtn').onclick=()=>setResultMode(false);
-  $('resultBtn').onclick=()=>setResultMode(true);
+  $('nextBtn').onclick=()=>{setStoryMode('eve');showNext()};
+  $('eveBtn').onclick=()=>setStoryMode('eve');
+  $('announceBtn').onclick=()=>setStoryMode('day');
+  $('resultBtn').onclick=()=>setStoryMode('result');
   $('videoPreview').addEventListener('play',()=>{if(playing){stop();draw()}});
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing){stop();draw()}});
   $('playBtn').onclick=()=>play().catch(e=>{stop();$('renderStatus').textContent=e.message});
   $('previewMatchBtn').onclick=()=>changeScene('match');
   $('previewRosterBtn').onclick=()=>changeScene('roster');
-  $('rosterPanel').ontoggle=()=>{if(!resultMode)changeScene($('rosterPanel').open?'roster':'match')};
+  $('rosterPanel').ontoggle=()=>{if(storyMode!=='result')changeScene($('rosterPanel').open?'roster':'match')};
   $('stylePanel').ontoggle=()=>{if($('stylePanel').open)changeScene('match')};
   $('template').onchange=()=>{
     $('lineOne').value=$('lineTwo').value='';
@@ -789,7 +795,7 @@
     draw();
   });
 
-  const pngName=()=>resultMode?(previewMode==='match'?'01_resultat.png':'02_bilanz.png'):
+  const pngName=()=>storyMode==='result'?(previewMode==='match'?'01_resultat.png':'02_bilanz.png'):
     (previewMode==='match'?'01_matchdaten.png':'02_kader.png');
   $('exportPngBtn').addEventListener('click', async () => {
     stop();await draw();

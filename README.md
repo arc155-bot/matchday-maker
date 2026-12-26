@@ -5,7 +5,8 @@ Auf dem Spielnamen lässt sich eine andere Begegnung auswählen. Oben rechts lie
 Spielplan, Stammdaten, Teamlogos und Datenaustausch. «Bearbeiten» führt direkt
 zur gewählten Partie.
 
-- **Ankündigung** zeigt Duell und Aufgebot. **Resultat** zeigt den Endstand sowie die aktualisierte Tabelle oder eine Punktebilanz.
+- **24 h vorher** öffnet die Ankündigung für den Vortag. Die App zeigt die empfohlene Postzeit in der Zeitzone des Spielplans. Sie veröffentlicht nichts automatisch. Die erste Szene zeigt Gegner, Logos, Spielort und Anpfiff. Unter **Kader bearbeiten** wählst du die Spieler, den Captain und den Libero für die zweite Szene aus. Das Video enthält immer beide Szenen.
+- **Spieltag** behält den neutralen Einstieg «Matchday.» und das Aufgebot. **Resultat** zeigt den Endstand sowie die aktualisierte Tabelle oder eine Punktebilanz.
 - Die fünf Vorlagen Classic, Spitzenspiel, Revanche, Comeback und Derby gestalten die erste Szene. Der Einstieg lässt sich überschreiben. Das freistehende Wrapped-Wappen sitzt oben in der Mitte.
 - Ein Spielerfoto bleibt lokal für die aktuelle Sitzung. Ein transparentes PNG lässt sich rechts platzieren. «Einfarbigen Hintergrund entfernen» entfernt ähnliche, von den Bildecken aus erreichbare Farben. Bei Hallenfotos empfiehlt sich die Hintergrundansicht.
 - Die Vorschau spielt die komplette Story inklusive Musik ab. «Bild» speichert die sichtbare Szene als PNG, «Teilen» öffnet das Teilen-Menü. Nach dem Rendern lassen sich MP4s speichern oder teilen.

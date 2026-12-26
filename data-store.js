@@ -66,6 +66,25 @@
     return { date: `${values.year}-${values.month}-${values.day}`, time: `${values.hour}:${values.minute}`, seconds: values.second };
   }
 
+  function localInstant(desired, timezone) {
+    let instant = desired;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const local = dateParts(new Date(instant), timezone);
+      const represented = Date.parse(`${local.date}T${local.time}:${local.seconds}Z`);
+      if (represented === desired) break;
+      instant += desired - represented;
+    }
+    return instant;
+  }
+
+  function announcementTime(date, time, timezone = 'Europe/Zurich') {
+    if (!validDate(date) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) return null;
+    const instant = localInstant(Date.parse(date + 'T' + time + ':00Z'), timezone);
+    const match = dateParts(new Date(instant), timezone);
+    if (match.date !== date || match.time !== time) return null;
+    return dateParts(new Date(instant - 24 * 3600 * 1000), timezone);
+  }
+
   function parseStart(value, parameters, timezone) {
     const match = value.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?)?(Z)?$/);
     if (!match) throw new Error('Ein Kalenderdatum ist ungültig.');
@@ -76,14 +95,7 @@
     const sourceZone = (parameters.match(/TZID=([^;]+)/i)?.[1] || timezone).replace(/^"|"$/g, '');
     if (!match[7] && sourceZone === timezone) return { date, time: `${match[4]}:${match[5]}` };
     const desired = Date.UTC(+match[1], +match[2] - 1, +match[3], +match[4], +match[5], +(match[6] || 0));
-    let instant = desired;
-    if (!match[7]) {
-      for (let attempt = 0; attempt < 3; attempt++) {
-        const local = dateParts(new Date(instant), sourceZone);
-        const represented = Date.parse(`${local.date}T${local.time}:${local.seconds}Z`);
-        instant += desired - represented;
-      }
-    }
+    const instant = match[7] ? desired : localInstant(desired, sourceZone);
     const local = dateParts(new Date(instant), timezone);
     return { date: local.date, time: local.time };
   }
@@ -112,7 +124,7 @@
     }));
   }
 
-  const api = { validateData, normalizeMatch, sortMatches, parseICS, dateParts };
+  const api = { validateData, normalizeMatch, sortMatches, parseICS, dateParts, announcementTime };
   globalThis.MatchdayData = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();
