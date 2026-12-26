@@ -7,22 +7,9 @@
   const W = 1080;
   const H = 1920;
 
-  // Originale Generatorwerte aus config.py / renderer.py / video.py
-  const PRIMARY = '#12051F';
-  const ACCENT = '#A855F7';
-  const ELECTRIC = mixHex(ACCENT, '#FFFFFF', 0.52);
-  const MATCH_SECONDS = 5.4;
-  const TRANSITION_SECONDS = 1.4;
-  const ROSTER_SECONDS = 4.4;
-  const ROSTER_HOLD_SECONDS = 2.7;
-  const TOTAL_SECONDS = MATCH_SECONDS + TRANSITION_SECONDS + ROSTER_SECONDS;
-
+  const TOTAL_SECONDS = MatchStory.duration;
   const BACKGROUND_SRC = 'assets/backgrounds/Halle.png';
-  const BASE_MATCH_SRC = 'assets/backgrounds/base_match.png';
-  const BASE_ROSTER_SRC = 'assets/backgrounds/base_roster.png';
   const PROFILE_LOGO_SRC = 'assets/logos/wrapped_herren1.png';
-  const OWN_LOGO_SRC = 'assets/logos/vbc_frauenfeld.png';
-
   const Data = globalThis.MatchdayData;
   const DATA_URL = 'data/app-data.json';
   let projectData = await loadProjectData();
@@ -30,15 +17,9 @@
   let selectedEventId = localStorage.getItem('md_selectedEventId') || '';
   let scheduleSource = { ...projectData.source };
 
-  // v4.2 typography:
-  // Oswald = headlines, date/time, VS and jersey numbers.
-  // Montserrat = match type, team names, roster, coach, league and venue.
-  const FONT_DISPLAY = '"Oswald", "Arial Narrow", Arial, sans-serif';
-  const FONT_TEXT = '"Montserrat", "Segoe UI", Arial, sans-serif';
-
   const imageCache = new Map();
-  let baseMatch = null;
-  let baseRoster = null;
+  let playing=false,animation=0,sound=null,resultMode=false;
+  let photo=null,originalPhoto=null;
   let previewMode = 'match';
   let installPrompt = null;
   let parsedEvents = readStorage('md_events', projectData.matches).map(event => ({ ...event }));
@@ -47,7 +28,7 @@
   let renderedVideoUrl = '';
   let sceneRevision = 0;
   let sceneCache = null;
-  let sceneCacheRevision = -1;
+
 
   let players = readStorage('md_players', projectData.players).map(player => ({ ...player }));
   let captain = localStorage.getItem('md_captain') ?? projectData.team.captain;
@@ -107,6 +88,7 @@
     persistEvents();
     populateEvents({ apply: false });
     saveState();
+    invalidateScene();draw();
     if (notify) $('dataStatus').textContent = 'Spiel auf diesem Gerät gespeichert. Exportiere die Daten für die gemeinsame Datei.';
     return event;
   }
@@ -144,6 +126,15 @@
   }
 
   function invalidateScene() {
+    stop();
+    if(renderedVideoUrl){
+      $('videoPreview').pause();
+      $('videoPreview').removeAttribute('src');
+      URL.revokeObjectURL(renderedVideoUrl);
+      renderedVideoUrl='';renderedVideoBlob=null;
+      $('videoResult').hidden=true;
+    }
+    $('renderStatus').textContent='';
     sceneRevision += 1;
     sceneCache = null;
   }
@@ -319,14 +310,6 @@
     $('homeAwayBadge').textContent = isOwnHome() ? 'HEIMSPIEL' : 'AUSWÄRTSSPIEL';
   }
 
-  function displayTeamName(name) {
-    if (sameTeam(name, $('ownTeam').value)) {
-      const key = normalizeTeamKey(name);
-      if (/vbc frauenfeld( h?1| 1)?$/.test(key)) return 'VBC FRAUENFELD H1';
-    }
-    return (name || '').toUpperCase();
-  }
-
   function builtinLogoSrc(teamName) {
     const key = normalizeTeamKey(teamName);
     for (const item of BUILTIN_LOGOS) {
@@ -353,626 +336,175 @@
     return promise;
   }
 
-  function newCanvas() {
-    const c = document.createElement('canvas');
-    c.width = W;
-    c.height = H;
-    return c;
+  function fixture(){
+    const teams=[$('homeTeam').value.trim(),$('awayTeam').value.trim()];
+    const own=isOwnHome()?0:1;
+    return {teams,own,date:$('date').value,type:$('template').value,competition:$('competition').value,
+      hasOwn:sameTeam(teams[own],$('ownTeam').value)&&!sameTeam(teams[1-own],$('ownTeam').value)};
   }
-
-  function rgba(hex, alpha) {
-    const rgb = hexToRgb(hex);
-    return `rgba(${rgb.r},${rgb.g},${rgb.b},${alpha})`;
+  function showNext(){
+    const now=Data.dateParts(new Date(),projectData.timezone);
+    const idx=parsedEvents.findIndex(e=>e.date+(e.time||'23:59')>=now.date+now.time);
+    if(idx<0){$('renderStatus').textContent='Kein kommendes Spiel im Spielplan.';return}
+    $('eventSelect').value=String(idx);
+    applyEvent(idx);
   }
-
-  function hexToRgb(hex) {
-    const raw = hex.replace('#', '');
-    const n = parseInt(raw.length === 3 ? raw.split('').map(x => x + x).join('') : raw, 16);
-    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
-  }
-
-  function mixHex(a, b, ratio) {
-    const A = hexToRgb(a), B = hexToRgb(b);
-    const r = Math.round(A.r * (1 - ratio) + B.r * ratio);
-    const g = Math.round(A.g * (1 - ratio) + B.g * ratio);
-    const bl = Math.round(A.b * (1 - ratio) + B.b * ratio);
-    return `#${[r, g, bl].map(v => v.toString(16).padStart(2, '0')).join('')}`;
-  }
-
-  function drawCover(context, img, width, height, centerX = 0.5, centerY = 0.5) {
-    const scale = Math.max(width / img.width, height / img.height);
-    const sw = width / scale;
-    const sh = height / scale;
-    const maxX = Math.max(0, img.width - sw);
-    const maxY = Math.max(0, img.height - sh);
-    const sx = maxX * centerX;
-    const sy = maxY * centerY;
-    context.drawImage(img, sx, sy, sw, sh, 0, 0, width, height);
-  }
-
-  function drawProfileLogo(g, profile) {
-    if (!profile) return;
-    const scale = Math.min(144 / profile.width, 144 / profile.height);
-    const width = profile.width * scale;
-    const height = profile.height * scale;
-    g.drawImage(profile, W / 2 - width / 2, 212 - height / 2, width, height);
-  }
-
-  async function loadBase(src, roster) {
-    const [base, profile] = await Promise.all([getImage(src), getImage(PROFILE_LOGO_SRC)]);
-    if (!base) return buildBase(roster);
-    const c = newCanvas();
-    const g = c.getContext('2d');
-    g.drawImage(base, 0, 0, W, H);
-    // Restore the hall behind the badge baked into the bundled backgrounds.
-    // A soft edge joins the procedural background to the original artwork.
-    const clean = await buildBase(roster, false);
-    const patch = document.createElement('canvas');
-    patch.width = patch.height = 320;
-    const p = patch.getContext('2d');
-    p.drawImage(clean, W / 2 - 160, 52, 320, 320, 0, 0, 320, 320);
-    p.globalCompositeOperation = 'destination-in';
-    const mask = p.createRadialGradient(160, 160, 90, 160, 160, 150);
-    mask.addColorStop(0, '#fff');
-    mask.addColorStop(1, 'rgba(255,255,255,0)');
-    p.fillStyle = mask;
-    p.fillRect(0, 0, 320, 320);
-    g.drawImage(patch, W / 2 - 160, 52);
-    // Shared by both previews, PNG export and all video frames.
-    drawProfileLogo(g, profile);
-    return c;
-  }
-
-  async function buildBase(roster, includeProfile = true) {
-    const bg = await getImage(BACKGROUND_SRC);
-    const profile = includeProfile ? await getImage(PROFILE_LOGO_SRC) : null;
-    const c = newCanvas();
-    const g = c.getContext('2d');
-
-    g.save();
-    g.filter = `contrast(1.15) saturate(0.82) brightness(${roster ? 0.88 : 0.84})`;
-    if (bg) drawCover(g, bg, W, H, 0.50, roster ? 0.48 : 0.50);
-    else { g.fillStyle = PRIMARY; g.fillRect(0, 0, W, H); }
-    g.restore();
-
-    // Violetter Original-Tint.
-    g.fillStyle = rgba(PRIMARY, (roster ? 72 : 82) / 255);
-    g.fillRect(0, 0, W, H);
-
-    // Originale obere / untere Abschattung.
-    const shade = g.createLinearGradient(0, 0, 0, H);
-    shade.addColorStop(0, 'rgba(4,0,10,.282)');
-    shade.addColorStop(.25, 'rgba(4,0,10,0)');
-    shade.addColorStop(.64, 'rgba(4,0,10,0)');
-    shade.addColorStop(1, 'rgba(4,0,10,.376)');
-    g.fillStyle = shade;
-    g.fillRect(0, 0, W, H);
-
-    // Atmosphäre aus renderer.py.
-    drawBlurredEllipse(g, 620, -180, 1260, 490, rgba(ACCENT, 86 / 255));
-    drawBlurredEllipse(g, -260, 1320, 360, 2020, rgba(ACCENT, 54 / 255));
-    if (roster) drawBlurredEllipse(g, 740, 760, 1260, 1410, rgba(ACCENT, 38 / 255));
-
-    g.strokeStyle = rgba(ELECTRIC, 12 / 255);
-    g.lineWidth = 2;
-    for (let offset = -H; offset < W + H; offset += 170) {
-      g.beginPath();
-      g.moveTo(offset, 0);
-      g.lineTo(offset - H, H);
-      g.stroke();
+  function updateScreen(){
+    const m=fixture();
+    const short=t=>t.replace(/^(VBC|VBR|VC|TV) /,'').replace(/ 1$/,'');
+    $('fixture').textContent=m.teams.map(t=>short(t)||'Team').join(' – ');
+    $('when').textContent=[m.date.split('-').reverse().join('.'),$('time').value,$('venue').value].filter(Boolean).join(' · ');
+    $('playerCount').textContent=players.filter(p=>p.selected).length+' / '+players.length;
+    $('announceBtn').setAttribute('aria-pressed',!resultMode);
+    $('resultBtn').setAttribute('aria-pressed',resultMode);
+    $('results').hidden=!resultMode;
+    $('rosterPanel').hidden=resultMode;
+    $('previewMatchBtn').textContent=resultMode?'01 · Endstand':'01 · Spiel';
+    $('previewMatchBtn').setAttribute('aria-pressed',previewMode==='match');
+    $('previewRosterBtn').setAttribute('aria-pressed',previewMode==='roster');
+    resultEditor.sync();
+    const res=resultMode?resultEditor.get():null;
+    $('previewRosterBtn').textContent=resultMode?(res?.table?'02 · Tabelle':'02 · Punkte'):'02 · Aufgebot';
+    const pending=resultMode&&!res;
+    for(const id of ['preview','stylePanel','rosterPanel','renderVideoBtn','exportPngBtn','sharePngBtn']){
+      $(id).hidden=pending || (id==='rosterPanel'&&resultMode);
     }
-
-    g.strokeStyle = rgba(ELECTRIC, 105 / 255);
-    g.lineWidth = 2;
-    g.beginPath();
-    g.moveTo(58, 204);
-    g.lineTo(W / 2 - 88, 204);
-    g.moveTo(W / 2 + 88, 204);
-    g.lineTo(W - 58, 204);
-    g.stroke();
-    g.fillStyle = rgba(ELECTRIC, 225 / 255);
-    g.beginPath();
-    g.arc(58, 204, 4, 0, Math.PI * 2);
-    g.fill();
-
-    const lightning = [[980, -20], [890, 125], [925, 190], [798, 326], [842, 390], [720, 520]];
-    g.lineJoin = 'round';
-    drawPolyline(g, lightning, rgba(ACCENT, 45 / 255), 15);
-    drawPolyline(g, lightning, rgba(ELECTRIC, 180 / 255), 3);
-
-    g.font = fontSpec('displayLight', 315);
-    g.textAlign = 'right';
-    g.textBaseline = 'middle';
-    g.fillStyle = rgba(ELECTRIC, 12 / 255);
-    g.fillText('H1', W - 76, roster ? 1170 : 1030);
-
-    // Freistehendes helles Wappen wie in den einzelnen Wrapped-Videos.
-    drawProfileLogo(g, profile);
-
-    return c;
+    $('studio').querySelector('.grid2').hidden=pending;
+    document.querySelector('.export').hidden=pending;
+    const title=res?.copy.headline||MatchStory.templates[m.type];
+    $('lineOne').placeholder=title[0];$('lineTwo').placeholder=title[1]||'Optional';
+    return {m,res,pending};
   }
-
-  function drawBlurredEllipse(g, left, top, right, bottom, color) {
-    const cx = (left + right) / 2;
-    const cy = (top + bottom) / 2;
-    const rx = (right - left) / 2;
-    const ry = (bottom - top) / 2;
-    g.save();
-    g.translate(cx, cy);
-    g.scale(1, ry / rx);
-    const grad = g.createRadialGradient(0, 0, rx * 0.05, 0, 0, rx * 1.15);
-    grad.addColorStop(0, color);
-    grad.addColorStop(1, 'rgba(168,85,247,0)');
-    g.fillStyle = grad;
-    g.beginPath();
-    g.arc(0, 0, rx * 1.15, 0, Math.PI * 2);
-    g.fill();
-    g.restore();
-  }
-
-  function drawPolyline(g, points, stroke, width) {
-    g.strokeStyle = stroke;
-    g.lineWidth = width;
-    g.beginPath();
-    points.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
-    g.stroke();
-  }
-
-  function drawCoverInto(g, img, x, y, w, h) {
-    const scale = Math.max(w / img.width, h / img.height);
-    const sw = w / scale;
-    const sh = h / scale;
-    g.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h);
-  }
-
-  function layer(drawFn, bbox) {
-    const c = newCanvas();
-    drawFn(c.getContext('2d'));
-    return { canvas: c, bbox };
-  }
-
-  function fontSpec(kind, size) {
-    if (kind === 'displayLight') return `300 ${size}px ${FONT_DISPLAY}`;
-    if (kind === 'display') return `400 ${size}px ${FONT_DISPLAY}`;
-    if (kind === 'displayMedium') return `500 ${size}px ${FONT_DISPLAY}`;
-    if (kind === 'strong') return `700 ${size}px ${FONT_TEXT}`;
-    if (kind === 'bold') return `600 ${size}px ${FONT_TEXT}`;
-    if (kind === 'medium') return `500 ${size}px ${FONT_TEXT}`;
-    return `400 ${size}px ${FONT_TEXT}`;
-  }
-
-  function fitFont(g, text, kind, maximum, minimum, maxWidth) {
-    for (let size = maximum; size >= minimum; size -= 2) {
-      g.font = fontSpec(kind, size);
-      if (g.measureText(text).width <= maxWidth) return size;
-    }
-    return minimum;
-  }
-
-  function outlinedText(g, text, x, y, kind, size, fill, stroke, strokeWidth, align = 'center') {
-    g.font = fontSpec(kind, size);
-    g.textAlign = align;
-    g.textBaseline = 'middle';
-    g.lineJoin = 'round';
-    if (strokeWidth > 0) {
-      g.strokeStyle = stroke;
-      g.lineWidth = strokeWidth * 2;
-      g.strokeText(text, x, y);
-    }
-    g.fillStyle = fill;
-    g.fillText(text, x, y);
-  }
-
-  function roundedPanel(g, x, y, w, h, radius, fill, outline, width = 2) {
-    g.beginPath();
-    g.roundRect(x, y, w, h, radius);
-    if (fill) { g.fillStyle = fill; g.fill(); }
-    if (outline) { g.strokeStyle = outline; g.lineWidth = width; g.stroke(); }
-  }
-
-  function drawWhiteLogo(g, img, centerX, centerY, maxW, maxH) {
-    if (!img) return;
-    const scale = Math.min(maxW / img.width, maxH / img.height, 1);
-    const w = img.width * scale;
-    const h = img.height * scale;
-    const temp = document.createElement('canvas');
-    temp.width = Math.max(1, Math.ceil(w));
-    temp.height = Math.max(1, Math.ceil(h));
-    const t = temp.getContext('2d');
-    t.drawImage(img, 0, 0, temp.width, temp.height);
-    t.globalCompositeOperation = 'source-in';
-    t.fillStyle = '#fff';
-    t.fillRect(0, 0, temp.width, temp.height);
-    g.drawImage(temp, centerX - temp.width / 2, centerY - temp.height / 2);
-  }
-
-  function formatDate(dateStr) {
-    if (!dateStr) return '';
-    const [y, m, d] = dateStr.split('-').map(Number);
-    if (!y || !m || !d) return dateStr.toUpperCase();
-    const days = ['SONNTAG', 'MONTAG', 'DIENSTAG', 'MITTWOCH', 'DONNERSTAG', 'FREITAG', 'SAMSTAG'];
-    const date = new Date(Date.UTC(y, m - 1, d));
-    return `${days[date.getUTCDay()]}, ${String(d).padStart(2, '0')}.${String(m).padStart(2, '0')}.${y}`;
-  }
-
-  function venueLines() {
-    const joined = [$('venue').value.trim(), $('address').value.trim()].filter(Boolean).join(' · ');
-    const parts = joined.replace(/\|/g, '·').split('·').map(x => x.trim().toUpperCase()).filter(Boolean);
-    if (parts.length >= 3) return [parts[0], parts.slice(1).join(' · ')];
-    if (parts.length === 2) return parts;
-    return [joined.toUpperCase()];
-  }
-
-  function buildMatchLayers(homeLogo, awayLogo) {
-    const home = displayTeamName($('homeTeam').value);
-    const away = displayTeamName($('awayTeam').value);
-    const matchType = isOwnHome() ? 'HEIMSPIEL' : 'AUSWÄRTSSPIEL';
-    const league = ($('competition').value || '').toUpperCase();
-
-    const header = layer(g => {
-      const title = 'MATCHDAY';
-      const titleSize = fitFont(g, title, 'displayLight', 128, 90, 952);
-      outlinedText(g, title, W / 2, 390, 'displayLight', titleSize, 'rgba(255,255,255,.094)', 'rgba(255,255,255,.902)', 1.5);
-
-      const kindSize = fitFont(g, matchType, 'strong', 70, 48, 910);
-      outlinedText(g, matchType, W / 2, 502, 'strong', kindSize, '#fff', 'rgba(0,0,0,0)', 0);
-      g.font = fontSpec('strong', kindSize);
-      const lineWidth = Math.min(540, g.measureText(matchType).width + 94);
-      g.fillStyle = rgba(ELECTRIC, 235 / 255);
-      g.beginPath();
-      g.roundRect(W / 2 - lineWidth / 2, 553, lineWidth, 7, 3);
-      g.fill();
-
-      const leagueSize = fitFont(g, league, 'regular', 33, 24, 850);
-      outlinedText(g, league, W / 2, 597, 'regular', leagueSize, 'rgba(230,218,240,.882)', 'rgba(0,0,0,0)', 0);
-    }, [45, 305, 1035, 625]);
-
-    const logos = layer(g => {
-      const frames = [[117, 704, 387, 974], [693, 704, 963, 974]];
-      for (const [left, top, right, bottom] of frames) {
-        roundedPanel(g, left, top, right - left, bottom - top, 28, 'rgba(5,1,12,.274)', 'rgba(255,255,255,.886)', 4);
-        roundedPanel(g, left + 12, top + 12, right - left - 24, bottom - top - 24, 19, null, rgba(ELECTRIC, 105 / 255), 2);
+  function logoForStory(img){
+    if(!img?.width)return null;
+    const c=document.createElement('canvas'),s=Math.min(1,450/Math.max(img.width,img.height));
+    c.width=Math.max(1,Math.round(img.width*s));c.height=Math.max(1,Math.round(img.height*s));
+    const g=c.getContext('2d');g.drawImage(img,0,0,c.width,c.height);
+    const pixels=g.getImageData(0,0,c.width,c.height),d=pixels.data;
+    // Most supplied team logos use black lettering on transparency.
+    // Keep opaque badges intact and brighten dark strokes on cut-outs.
+    let gaps=0;
+    for(let i=3;i<d.length;i+=4)if(d[i]<30)gaps++;
+    if(gaps>c.width*c.height*.08){
+      for(let i=0;i<d.length;i+=4){
+        const max=Math.max(d[i],d[i+1],d[i+2]);
+        if(max<85)d[i]=d[i+1]=d[i+2]=255;
+        else if(max<185)for(let j=i;j<i+3;j++)d[j]=Math.round(d[j]*.72+70);
       }
-      drawWhiteLogo(g, homeLogo, 252, 839, 174, 174);
-      drawWhiteLogo(g, awayLogo, 828, 839, 174, 174);
-    }, [105, 692, 975, 986]);
-
-    const versus = layer(g => {
-      const size = fitFont(g, 'VS', 'displayMedium', 77, 48, 210);
-      outlinedText(g, 'VS', W / 2, 839, 'displayMedium', size, rgba(ELECTRIC, 1), 'rgba(10,2,18,.863)', 1);
-    }, [440, 770, 640, 910]);
-
-    const teamNames = layer(g => {
-      const longest = home.length >= away.length ? home : away;
-      const size = fitFont(g, longest, 'bold', 51, 36, 470);
-      outlinedText(g, home, 248, 1085, 'bold', size, '#fff', 'rgba(6,1,12,.745)', .5);
-      outlinedText(g, away, 832, 1085, 'bold', size, '#fff', 'rgba(6,1,12,.745)', .5);
-    }, [0, 1020, 1080, 1145]);
-
-    const datePanel = layer(g => {
-      roundedPanel(g, 54, 1195, W - 108, 340, 38, 'rgba(7,2,14,.439)', rgba(ACCENT, 126 / 255), 2);
-    }, [52, 1193, 1028, 1537]);
-
-    const dateText = layer(g => {
-      const date = formatDate($('date').value).toUpperCase();
-      const sharedSize = fitFont(g, date, 'displayMedium', 100, 70, 900);
-      outlinedText(g, date, W / 2, 1300, 'displayMedium', sharedSize, '#fff', 'rgba(6,1,12,.745)', .5);
-      g.strokeStyle = rgba(ELECTRIC, 130 / 255);
-      g.lineWidth = 2;
-      g.beginPath();
-      g.moveTo(210, 1375);
-      g.lineTo(W - 210, 1375);
-      g.stroke();
-      const timeText = `${$('time').value || ''} UHR`.trim();
-      outlinedText(g, timeText, W / 2, 1465, 'displayMedium', sharedSize, rgba(ELECTRIC, 1), 'rgba(6,1,12,.745)', .5);
-    }, [120, 1230, 960, 1525]);
-
-    const venue = layer(g => {
-      const lines = venueLines();
-      const longest = lines.reduce((a, b) => a.length >= b.length ? a : b, '');
-      const size = fitFont(g, longest, 'bold', 42, 33, 900);
-      g.font = fontSpec('bold', size);
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillStyle = 'rgba(240,232,247,.973)';
-      g.strokeStyle = 'rgba(6,1,12,.706)';
-      g.lineWidth = 2;
-      const lineGap = size + 14;
-      const total = (lines.length - 1) * lineGap;
-      lines.forEach((lineText, i) => {
-        const y = 1625 - total / 2 + i * lineGap;
-        g.strokeText(lineText, W / 2, y);
-        g.fillText(lineText, W / 2, y);
-      });
-    }, [50, 1550, 1030, 1710]);
-
-    return { header, logos, versus, teamNames, datePanel, dateText, venue };
-  }
-
-  function rosterLayout(roster) {
-    if (!roster.length) return { rows: [], panelBounds: null };
-    const rows = roster.length;
-    const innerLeft = 205;
-    const innerRight = W - 205;
-    const columnWidth = innerRight - innerLeft;
-    const availableHeight = 1088;
-    const rowHeight = Math.min(126, Math.floor(availableHeight / rows));
-    const top = 548;
-    const panelBounds = [170, 530, W - 170, top + rowHeight * rows + 24];
-    return {
-      panelBounds,
-      rows: roster.map((player, index) => ({ player, x: innerLeft, y: top + index * rowHeight, width: columnWidth, height: rowHeight }))
-    };
-  }
-
-  function buildRosterLayers(roster) {
-    const { rows, panelBounds } = rosterLayout(roster);
-    const title = layer(g => {
-      const text = 'KADER';
-      const size = fitFont(g, text, 'displayLight', 142, 76, 900);
-      outlinedText(g, text, W / 2, 390, 'displayLight', size, 'rgba(255,255,255,.094)', 'rgba(255,255,255,.902)', 1.5);
-    }, [175, 305, 905, 465]);
-
-    const coach = layer(g => {
-      const label = 'COACH';
-      const labelSize = fitFont(g, label, 'strong', 28, 20, 135);
-      outlinedText(g, label, 202, 485, 'strong', labelSize, rgba(ELECTRIC, 245 / 255), 'rgba(0,0,0,0)', 0, 'left');
-      const name = ($('coach').value || '').toUpperCase();
-      const nameSize = fitFont(g, name, 'bold', 42, 31, 520);
-      outlinedText(g, name, 346, 485, 'bold', nameSize, 'rgba(255,255,255,.98)', 'rgba(0,0,0,0)', 0, 'left');
-    }, [180, 445, 920, 525]);
-
-    const panel = panelBounds ? layer(g => {
-      const [left, top, right, bottom] = panelBounds;
-      roundedPanel(g, left, top, right - left, bottom - top, 38, 'rgba(5,1,12,.376)', rgba(ACCENT, 105 / 255), 2);
-    }, panelBounds.map((value, index) => value + (index < 2 ? -2 : 2))) : null;
-
-    const playerLayers = rows.map(({ player, x, y, width, height }) => layer(g => {
-      const centerY = y + height / 2;
-      g.strokeStyle = 'rgba(255,255,255,.118)';
-      g.lineWidth = 2;
-      g.beginPath();
-      g.moveTo(x, y + height - 4);
-      g.lineTo(x + width, y + height - 4);
-      g.stroke();
-
-      const label = `${player.name.toUpperCase()}${player.role ? ` (${player.role})` : ''}`;
-      const nameX = x + 24;
-      const numberX = x + width - 24;
-      const nameSizeMax = Math.max(31, Math.min(57, Math.round(height * 0.50)));
-      const numberSizeMax = Math.max(32, Math.min(58, Math.round(height * 0.52)));
-      const maxNameWidth = numberX - nameX - 150;
-      const nameSize = fitFont(g, label, 'bold', nameSizeMax, 29, maxNameWidth);
-      outlinedText(g, label, nameX, centerY, 'bold', nameSize, 'rgba(255,255,255,.98)', 'rgba(0,0,0,0)', 0, 'left');
-      const nr = String(player.number);
-      const nrSize = fitFont(g, nr, 'displayMedium', numberSizeMax, 32, 90);
-      outlinedText(g, nr, numberX, centerY, 'displayMedium', nrSize, '#fff', 'rgba(6,1,12,.706)', .5, 'right');
-    }, [x, y, x + width, y + height]));
-
-    return { title, coach, panel, panelBounds, playerLayers };
-  }
-
-  async function ensureFonts() {
-    if (!document.fonts || !document.fonts.load) return;
-    try {
-      await Promise.all([
-        document.fonts.load('300 128px "Oswald"'),
-        document.fonts.load('400 100px "Oswald"'),
-        document.fonts.load('500 100px "Oswald"'),
-        document.fonts.load('400 42px "Montserrat"'),
-        document.fonts.load('500 42px "Montserrat"'),
-        document.fonts.load('600 57px "Montserrat"'),
-        document.fonts.load('700 70px "Montserrat"')
-      ]);
-    } catch (_) {
-      // Fallback fonts remain available if the web fonts cannot load.
+      g.putImageData(pixels,0,0);
     }
+    return c;
   }
-
-  async function getScene() {
-    await ensureFonts();
-    if (sceneCache && sceneCacheRevision === sceneRevision) return sceneCache;
-    if (!baseMatch || !baseRoster) {
-      [baseMatch, baseRoster] = await Promise.all([loadBase(BASE_MATCH_SRC, false), loadBase(BASE_ROSTER_SRC, true)]);
-    }
-    const homeLogo = await getImage(teamLogoSrc($('homeTeam').value));
-    const awayLogo = await getImage(teamLogoSrc($('awayTeam').value));
-    const roster = orderedRoster();
-    const scene = {
-      baseMatch,
-      baseRoster,
-      match: buildMatchLayers(homeLogo, awayLogo),
-      roster: buildRosterLayers(roster),
-      rosterData: roster
-    };
-    sceneCache = scene;
-    sceneCacheRevision = sceneRevision;
-    return scene;
+  const buildCanvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+  const fonts=Promise.all(['48px Bricolage','500 36px Montserrat','700 40px Montserrat','800 48px Montserrat']
+    .map(font=>document.fonts.load(font))).catch(()=>{});
+  function getScene(){
+    if(sceneCache)return sceneCache;
+    const m=fixture(),res=resultMode?resultEditor.get():null;
+    if(resultMode&&!res)throw Error('Bitte zuerst das Resultat bestätigen.');
+    const custom=[$('lineOne').value.trim(),$('lineTwo').value.trim()];
+    const headline=custom.some(Boolean)?(custom[0]?custom:[custom[1],'']):null;
+    const input={...m,res,headline,roster:orderedRoster(),coach:$('coach').value,photo,
+      portrait:$('photoMode').value!=='background',venue:$('venue').value,address:$('address').value,
+      club:$('ownTeam').value.replace(/ H?1$/i,'').toUpperCase(),
+      league:m.competition.includes('Männer')?'HERREN 1   /   '+m.competition.split('·')[0].trim().toUpperCase():m.competition.toUpperCase(),
+      date:formatDate(m.date),time:$('time').value};
+    const artwork=m.teams.map(name=>getImage(teamLogoSrc(name)));
+    sceneCache=Promise.all([fonts,getImage(BACKGROUND_SRC),getImage(PROFILE_LOGO_SRC),...artwork])
+      .then(([,hall,crest,...pictures])=>MatchStory.prepare({...input,hall,crest,logos:pictures.map(logoForStory)},buildCanvas));
+    return sceneCache;
   }
-
-  function compositeLayer(target, item, opacity = 1) {
-    if (!item || opacity <= 0) return;
-    target.save();
-    target.globalAlpha = clamp(opacity);
-    target.drawImage(item.canvas, 0, 0);
-    target.restore();
-  }
-
-  function compositeAllMatch(target, scene) {
-    const m = scene.match;
-    [m.header, m.logos, m.versus, m.teamNames, m.datePanel, m.dateText, m.venue].forEach(x => compositeLayer(target, x, 1));
-  }
-
-  function compositeAllRoster(target, scene) {
-    const r = scene.roster;
-    compositeLayer(target, r.title, 1);
-    compositeLayer(target, r.coach, 1);
-    compositeLayer(target, r.panel, 1);
-    r.playerLayers.forEach(x => compositeLayer(target, x, 1));
-  }
-
-  function drawLayerSmooth(target, item, progress, { fromDy = 0, fromScale = 1, gentle = false } = {}) {
-    if (!item || progress <= 0) return;
-    const [x1, y1, x2, y2] = item.bbox;
-    const w = x2 - x1;
-    const h = y2 - y1;
-    const eased = gentle ? easeInOut(progress) : easeOut(progress);
-    const scale = fromScale + (1 - fromScale) * eased;
-    const dy = fromDy * (1 - eased);
-    const opacity = gentle ? easeInOut(progress) : easeOut(segment(progress, 0, .72));
-    const dw = w * scale;
-    const dh = h * scale;
-    const cx = (x1 + x2) / 2;
-    const cy = (y1 + y2) / 2 + dy;
-    target.save();
-    target.globalAlpha = opacity;
-    target.drawImage(item.canvas, x1, y1, w, h, cx - dw / 2, cy - dh / 2, dw, dh);
-    target.restore();
-  }
-
-  function revealFromTop(target, item, progress, fromDy = 0) {
-    if (!item || progress <= 0) return;
-    const [x1, y1, x2, y2] = item.bbox;
-    const w = x2 - x1;
-    const h = y2 - y1;
-    const eased = easeOut(progress);
-    const visible = Math.max(1, h * eased);
-    const opacity = easeOut(segment(progress, 0, .72));
-    target.save();
-    target.globalAlpha = opacity;
-    target.drawImage(item.canvas, x1, y1, w, visible, x1, y1 + fromDy * (1 - eased), w, visible);
-    target.restore();
-  }
-
-  function drawCinematicBase(target, base, phase) {
-    const progress = easeInOut(segment(phase, 0, 4.50 / 5.40));
-    const scale = 1.035 + (1 - 1.035) * progress;
-    const dw = W * scale;
-    const dh = H * scale;
-    target.drawImage(base, (W - dw) / 2, (H - dh) / 2, dw, dh);
-  }
-
-  function animateMatch(target, scene, phase) {
-    target.clearRect(0, 0, W, H);
-    drawCinematicBase(target, scene.baseMatch, phase);
-    const m = scene.match;
-
-    revealFromTop(target, m.header, segment(phase, 0.00, 1.20 / 5.40), 24);
-    const matchupProgress = segment(phase, 1.30 / 5.40, 2.90 / 5.40);
-    drawLayerSmooth(target, m.logos, matchupProgress, { fromScale: .97, gentle: true });
-    drawLayerSmooth(target, m.versus, matchupProgress, { fromScale: .97, gentle: true });
-    drawLayerSmooth(target, m.teamNames, matchupProgress, { fromDy: 10, gentle: true });
-
-    const infoOpacity = easeInOut(segment(phase, 2.30 / 5.40, 3.70 / 5.40));
-    compositeLayer(target, m.datePanel, infoOpacity);
-    compositeLayer(target, m.dateText, infoOpacity);
-    compositeLayer(target, m.venue, infoOpacity);
-
-    const fadeEnd = .50 / 5.40;
-    if (phase < fadeEnd) {
-      const visible = easeOut(phase / fadeEnd);
-      target.save();
-      target.globalAlpha = 1 - visible;
-      target.fillStyle = 'rgb(3,0,8)';
-      target.fillRect(0, 0, W, H);
-      target.restore();
-    }
-  }
-
-  function morphPanel(target, progress, panelBounds) {
-    const p = clamp(progress);
-    const s = [54, 1195, W - 54, 1535];
-    if (!panelBounds) {
-      target.save();
-      target.globalAlpha *= 1 - p;
-      roundedPanel(target, s[0], s[1], s[2] - s[0], s[3] - s[1], 38, 'rgba(7,2,14,.439)', rgba(ACCENT, 126 / 255), 2);
-      target.restore();
-      return;
-    }
-    const t = panelBounds;
-    const box = s.map((v, i) => lerp(v, t[i], p));
-    const fillA = [7, 2, 14, 112 / 255];
-    const fillB = [5, 1, 12, 96 / 255];
-    const alphaOutlineA = 126 / 255;
-    const alphaOutlineB = 105 / 255;
-    const fill = `rgba(${Math.round(lerp(fillA[0], fillB[0], p))},${Math.round(lerp(fillA[1], fillB[1], p))},${Math.round(lerp(fillA[2], fillB[2], p))},${lerp(fillA[3], fillB[3], p)})`;
-    const outline = rgba(ACCENT, lerp(alphaOutlineA, alphaOutlineB, p));
-    roundedPanel(target, box[0], box[1], box[2] - box[0], box[3] - box[1], 38, fill, outline, 2);
-
-    const energy = Math.max(0, 1 - Math.abs(p - .5) / .5);
-    if (energy > .02) {
-      target.save();
-      target.shadowColor = rgba(ACCENT, 110 / 255 * energy);
-      target.shadowBlur = 20;
-      roundedPanel(target, box[0], box[1], box[2] - box[0], box[3] - box[1], 38, null, rgba(ACCENT, 110 / 255 * energy), 4);
-      target.restore();
-    }
-  }
-
-  function transitionFrame(target, scene, ratio) {
-    target.clearRect(0, 0, W, H);
-    const motion = segment(ratio, .16, .92);
-    const sceneProgress = easeInOut(motion);
-    target.drawImage(scene.baseMatch, 0, 0);
-    target.save();
-    target.globalAlpha = sceneProgress;
-    target.drawImage(scene.baseRoster, 0, 0);
-    target.restore();
-
-    const matchOpacity = 1 - easeOut(segment(ratio, 0, .30));
-    const m = scene.match;
-    [m.header, m.logos, m.versus, m.teamNames, m.venue].forEach(x => compositeLayer(target, x, matchOpacity));
-
-    morphPanel(target, motion, scene.roster.panelBounds);
-    compositeLayer(target, m.dateText, matchOpacity);
-    drawLayerSmooth(target, scene.roster.title, segment(ratio, .30, .92), { fromDy: 26, fromScale: .985 });
-  }
-
-  function rosterPhase(elapsed, total, hold) {
-    total = Math.max(.2, total);
-    hold = Math.max(0, Math.min(hold, total - .2));
-    const animationSeconds = Math.max(.2, total - hold);
-    if (elapsed >= animationSeconds - 1e-9) return 1;
-    return clamp(elapsed / animationSeconds);
-  }
-
-  function animateRoster(target, scene, phase) {
-    target.clearRect(0, 0, W, H);
-    target.drawImage(scene.baseRoster, 0, 0);
-    const r = scene.roster;
-    compositeLayer(target, r.panel, 1);
-    compositeLayer(target, r.title, 1);
-    drawLayerSmooth(target, r.coach, segment(phase, 0, .16), { fromDy: 16 });
-    r.playerLayers.forEach((row, index) => {
-      const start = .06 + index * .076;
-      const progress = segment(phase, start, start + .18);
-      drawLayerSmooth(target, row, progress, { fromDy: 20, fromScale: .995 });
-    });
-  }
-
-  async function draw() {
+  async function draw(){
     updateHomeAway();
-    const scene = await getScene();
-    ctx.clearRect(0, 0, W, H);
-    if (previewMode === 'match') {
-      ctx.drawImage(scene.baseMatch, 0, 0);
-      compositeAllMatch(ctx, scene);
-    } else {
-      ctx.drawImage(scene.baseRoster, 0, 0);
-      compositeAllRoster(ctx, scene);
+    const state=updateScreen();
+    if(state.pending)return;
+    const missing=!resultMode && !players.some(p=>p.selected);
+    $('renderVideoBtn').disabled=missing || document.querySelector('main').inert;
+    $('renderVideoBtn').textContent=missing?'Spieler auswählen':'Video erstellen · 13 s';
+    const rev=sceneRevision;
+    try{
+      const scene=await getScene();
+      if(sceneRevision===rev&&!playing)MatchStory.frame(ctx,scene,previewMode==='match'?3:9.5);
+    }catch(e){$('renderStatus').textContent='Vorschau: '+e.message}
+  }
+  function musicUrl(){return $('music').value?'assets/music/'+$('music').value+'.m4a':''}
+  function stop(){
+    playing=false;
+    if(sound){sound.pause();sound=null}
+    cancelAnimationFrame(animation);
+    $('playBtn').textContent='▶';$('playBtn').setAttribute('aria-label','Vorschau abspielen');
+  }
+  async function play(){
+    if(playing){stop();draw();return}
+    if(!$('videoResult').hidden)$('videoPreview').pause();
+    const rev=sceneRevision;
+    const scene=await getScene();
+    if(sceneRevision!==rev||playing)return;
+    playing=true;
+    $('playBtn').textContent='Ⅱ';$('playBtn').setAttribute('aria-label','Anhalten');
+    if(musicUrl()){
+      sound=new Audio(musicUrl());
+      sound.play().catch(e=>{if(playing&&e.name!=='AbortError')$('renderStatus').textContent='Ton nicht verfügbar. Musik prüfen oder «Ohne Musik» wählen.'});
     }
+    const start=performance.now();
+    function tick(now){
+      if(!playing)return;
+      const t=Math.max(0,(now-start)/1000);
+      if(t>=MatchStory.duration){stop();draw();return}
+      MatchStory.frame(ctx,scene,t);
+      animation=requestAnimationFrame(tick);
+    }
+    animation=requestAnimationFrame(tick);
   }
-
-  function segment(value, start, end) {
-    if (end <= start) return value >= end ? 1 : 0;
-    return clamp((value - start) / (end - start));
+  function changeScene(mode){
+    stop();previewMode=mode;draw();
   }
-
-  function clamp(v, lo = 0, hi = 1) { return Math.min(hi, Math.max(lo, v)); }
-  function lerp(a, b, t) { return a + (b - a) * t; }
-  function easeOut(v) { v = clamp(v); return 1 - Math.pow(1 - v, 3); }
-  function easeInOut(v) { v = clamp(v); return v * v * (3 - 2 * v); }
-
+  function setResultMode(on){
+    if(resultMode===on)return;
+    resultMode=on;previewMode='match';
+    $('lineOne').value=$('lineTwo').value='';
+    $('rosterPanel').open=false;
+    invalidateScene();draw();
+  }
+  function removePhoto(){
+    originalPhoto=photo=null;$('pictureTools').hidden=true;$('photoInput').value='';
+  }
+  function adjustPhoto(){
+    if(!originalPhoto)return;
+    photo=originalPhoto;
+    if($('photoMode').value==='cut'){
+      // Flood from corners: only connected areas of similar colour are
+      // transparent. Work on a copy so the choice is always reversible.
+      const {width:w,height:h}=photo;
+      const cut=buildCanvas(w,h),g=cut.getContext('2d');
+      g.drawImage(photo,0,0);
+      const frame=g.getImageData(0,0,w,h),p=frame.data;
+      const queue=new Int32Array(w*h);
+      for(const start of [0,w-1,w*(h-1),w*h-1]){
+        if(p[4*start+3]===0)continue;
+        let end=0;
+        function add(i){
+          const k=4*i;
+          if(p[k+3] && Math.hypot(p[k]-p[4*start],p[k+1]-p[4*start+1],p[k+2]-p[4*start+2])<57){
+            p[k+3]=0;queue[end++]=i;
+          }
+        }
+        add(start);
+        for(let j=0;j<end;j++){
+          const i=queue[j];
+          if(i%w)add(i-1);if(i%w<w-1)add(i+1);
+          if(i>=w)add(i-w);if(i<w*(h-1))add(i+w);
+        }
+      }
+      g.putImageData(frame,0,0);photo=cut;
+    }
+    invalidateScene();draw();
+  }
+  function formatDate(dateStr){
+    if(!dateStr)return '';
+    return new Intl.DateTimeFormat('de-CH',{weekday:'long',day:'2-digit',month:'long',year:'numeric',timeZone:'UTC'})
+      .format(new Date(dateStr+'T12:00:00Z')).toUpperCase();
+  }
   function populateEvents({ apply = true } = {}) {
     const select = $('eventSelect');
     select.innerHTML = '<option value="">Manuelle Angaben / neues Spiel</option>';
@@ -1006,9 +538,13 @@
   }
 
   function applyEvent(index) {
-    if (index === '') { selectedEventId = ''; localStorage.removeItem('md_selectedEventId'); return; }
+    if(index===''){ $('newEventBtn').click(); $('editBtn').click(); return; }
     const e = parsedEvents[Number(index)];
     if (!e) return;
+    if(selectedEventId!==e.id || $('date').value!==e.date || $('homeTeam').value!==e.homeTeam || $('awayTeam').value!==e.awayTeam){
+      removePhoto();$('template').value='classic';$('lineOne').value=$('lineTwo').value='';
+      previewMode='match';
+    }
     selectedEventId = e.id;
     localStorage.setItem('md_selectedEventId', e.id);
     ['homeTeam', 'awayTeam', 'date', 'time', 'venue', 'address'].forEach(key => { $(key).value = e[key] || ''; });
@@ -1037,7 +573,7 @@
     } catch (err) {
       $('feedStatus').textContent = 'Abruf blockiert';
       $('icsFallback').open = true;
-      $('renderStatus').textContent = 'VolleyManager blockiert den Direktabruf in diesem Browser. Tippe auf „Feed öffnen“, speichere die .ics-Datei und lies sie hier ein.';
+      $('dataStatus').textContent = 'VolleyManager blockiert den Direktabruf in diesem Browser. Tippe auf „Feed öffnen“, speichere die .ics-Datei und lies sie hier ein.';
     }
   }
 
@@ -1067,28 +603,28 @@
   async function renderVideo() {
     const button = $('renderVideoBtn');
     button.disabled = true;
+    stop();
+    const rev=sceneRevision;
+    const mode=resultMode?'resultat':'matchday';
+    const track=musicUrl();
+    document.querySelector('main').inert=true;
+    $('settingsBtn').disabled=true;
     $('videoResult').hidden = true;
-    $('renderStatus').textContent = 'Original-Animation wird vorbereitet…';
-    const name = `matchday-${$('date').value || 'story'}.mp4`;
+    $('renderStatus').textContent = 'Video wird vorbereitet …';
+    $('renderStatus').scrollIntoView({block:'nearest'});
+    const name = `${mode}-${$('date').value || 'story'}.mp4`;
     try {
       if (!globalThis.MatchdayVideo) throw new Error('Videoexport konnte nicht geladen werden. Bitte die App neu laden.');
       const scene = await getScene();
       const result = await MatchdayVideo.encodeCanvas({
+        musicUrl:track,
         width: W, height: H, fps: 30, duration: TOTAL_SECONDS,
         onProgress: progress => {
           $('renderStatus').textContent = `Video wird erstellt · ${Math.round(progress * 100)} % · ${TOTAL_SECONDS.toFixed(1)} s…`;
         },
-        drawFrame: (target, seconds) => {
-          if (seconds < MATCH_SECONDS) {
-            animateMatch(target, scene, seconds / MATCH_SECONDS);
-          } else if (seconds < MATCH_SECONDS + TRANSITION_SECONDS) {
-            transitionFrame(target, scene, (seconds - MATCH_SECONDS) / TRANSITION_SECONDS);
-          } else {
-            const elapsed = seconds - MATCH_SECONDS - TRANSITION_SECONDS;
-            animateRoster(target, scene, rosterPhase(elapsed, ROSTER_SECONDS, ROSTER_HOLD_SECONDS));
-          }
-        }
+        drawFrame: (target,seconds) => MatchStory.frame(target,scene,seconds)
       });
+      if(rev!==sceneRevision)throw Error('Änderungen während des Exports. Bitte nochmals erstellen.');
       if (renderedVideoUrl) URL.revokeObjectURL(renderedVideoUrl);
       renderedVideoBlob = result.blob;
       renderedVideoName = name;
@@ -1099,7 +635,10 @@
     } catch (error) {
       $('renderStatus').textContent = `Video konnte nicht erstellt werden: ${error.message}`;
     } finally {
+      document.querySelector('main').inert=false;
+      $('settingsBtn').disabled=false;
       button.disabled = false;
+      if(!$('videoResult').hidden)$('videoResult').scrollIntoView({block:'center'});
       draw();
     }
   }
@@ -1127,10 +666,66 @@
   }
   function escapeAttr(s) { return escapeHtml(s); }
 
+  const archive=await fetch('data/standings.json').then(r=>r.json()).catch(()=>[]);
+  const resultEditor=createResultEditor({
+    archive:Array.isArray(archive)?archive:[],
+    fixture,schedule:()=>parsedEvents,select:i=>{ $('eventSelect').value=String(i);applyEvent(i) },
+    changed:()=>{invalidateScene();draw()},
+    confirmed:()=>{
+      $('lineOne').value=$('lineTwo').value='';
+      previewMode='match';invalidateScene();draw();$('preview').scrollIntoView({block:'nearest'});
+    }
+  });
+  $('settingsBtn').onclick=()=>$('settings').showModal();
+  $('closeSettings').onclick=()=>$('settings').close();
+  $('editBtn').onclick=()=>{$('matchEdit').open=true;$('settings').showModal();$('settings').scrollTop=0};
+  $('nextBtn').onclick=()=>{setResultMode(false);showNext()};
+  $('announceBtn').onclick=()=>setResultMode(false);
+  $('resultBtn').onclick=()=>setResultMode(true);
+  $('videoPreview').addEventListener('play',()=>{if(playing){stop();draw()}});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&playing){stop();draw()}});
+  $('playBtn').onclick=()=>play().catch(e=>{stop();$('renderStatus').textContent=e.message});
+  $('previewMatchBtn').onclick=()=>changeScene('match');
+  $('previewRosterBtn').onclick=()=>changeScene('roster');
+  $('rosterPanel').ontoggle=()=>{if(!resultMode)changeScene($('rosterPanel').open?'roster':'match')};
+  $('stylePanel').ontoggle=()=>{if($('stylePanel').open)changeScene('match')};
+  $('template').onchange=()=>{
+    $('lineOne').value=$('lineTwo').value='';
+    invalidateScene();changeScene('match');
+  };
+  $('music').value=localStorage.getItem('md_music')??'spannung';
+  $('music').onchange=()=>{localStorage.setItem('md_music',$('music').value);invalidateScene();draw()};
+  for(const id of ['lineOne','lineTwo'])$(id).oninput=()=>{invalidateScene();changeScene('match')};
+  $('restoreTitle').onclick=()=>{$('lineOne').value=$('lineTwo').value='';invalidateScene();changeScene('match')};
+  $('removePhoto').onclick=()=>{removePhoto();invalidateScene();draw()};
+  $('photoMode').onchange=adjustPhoto;
+  $('photoInput').onchange=async event=>{
+    const file=event.target.files[0];if(!file)return;
+    const identity=selectedEventId;
+    try{
+      const bitmap=await createImageBitmap(file);
+      try{
+        if(identity!==selectedEventId)return;
+        const f=Math.min(1,1800/Math.max(bitmap.width,bitmap.height));
+        originalPhoto=buildCanvas(Math.max(1,Math.round(f*bitmap.width)),Math.max(1,Math.round(f*bitmap.height)));
+        originalPhoto.getContext('2d').drawImage(bitmap,0,0,originalPhoto.width,originalPhoto.height);
+      }finally{bitmap.close()}
+      $('pictureTools').hidden=false;
+      $('photoMode').value=file.type==='image/png'?'player':'background';
+      previewMode='match';adjustPhoto();
+    }catch(e){$('renderStatus').textContent='Bild nicht lesbar. Bitte ein PNG oder JPG auswählen.'}
+  };
   applyTeamDefaults();
   restore();
   scheduleSource = readStorage('md_scheduleSource', scheduleSource);
-  populateEvents({ apply: !readStorage('md_match', null) });
+  // Resume an edited draft, otherwise move a past selection to the next fixture.
+  const draft=readStorage('md_match',null);
+  const saved=parsedEvents.find(e=>e.id===selectedEventId);
+  const untouched=saved&&draft&&['date','time','venue','address','homeTeam','awayTeam','competition','matchType']
+    .every(k=>(saved[k]||(k==='matchType'?'auto':''))===(draft[k]||''));
+  const today=Data.dateParts(new Date(),projectData.timezone).date;
+  if(untouched && saved.date<today && parsedEvents.some(e=>e.date>=today))selectedEventId='';
+  populateEvents({apply: !draft || (untouched && !selectedEventId)});
   applyRosterRemovals();
   renderRosterControls();
   updateHomeAway();
@@ -1194,30 +789,17 @@
     draw();
   });
 
-  $('previewMatchBtn').addEventListener('click', () => {
-    previewMode = 'match';
-    $('previewLabel').textContent = 'MATCHDAY';
-    $('previewMatchBtn').classList.add('active');
-    $('previewRosterBtn').classList.remove('active');
-    draw();
-  });
-  $('previewRosterBtn').addEventListener('click', () => {
-    previewMode = 'roster';
-    $('previewLabel').textContent = 'KADER';
-    $('previewRosterBtn').classList.add('active');
-    $('previewMatchBtn').classList.remove('active');
-    draw();
-  });
-
+  const pngName=()=>resultMode?(previewMode==='match'?'01_resultat.png':'02_bilanz.png'):
+    (previewMode==='match'?'01_matchdaten.png':'02_kader.png');
   $('exportPngBtn').addEventListener('click', async () => {
-    await draw();
-    downloadBlob(await canvasBlob(), previewMode === 'match' ? '01_matchdaten.png' : '02_kader.png');
+    stop();await draw();
+    downloadBlob(await canvasBlob(), pngName());
   });
   $('sharePngBtn').addEventListener('click', async () => {
-    await draw();
+    stop();await draw();
     const blob = await canvasBlob();
-    const name = previewMode === 'match' ? '01_matchdaten.png' : '02_kader.png';
-    try { await shareBlob(blob, name, 'Matchday'); } catch (_) { downloadBlob(blob, name); }
+    const name = pngName();
+    try { await shareBlob(blob, name, 'Matchday'); } catch (err) { if(err.name!=='AbortError') downloadBlob(blob, name); }
   });
   $('renderVideoBtn').addEventListener('click', renderVideo);
   $('saveVideoBtn').addEventListener('click', () => {
@@ -1276,6 +858,7 @@
     catch (error) { $('dataStatus').textContent = error.message; }
   });
   $('newEventBtn').addEventListener('click', () => {
+    removePhoto();$('lineOne').value=$('lineTwo').value='';
     selectedEventId = '';
     $('eventSelect').value = '';
     ['homeTeam', 'awayTeam', 'date', 'time', 'venue', 'address'].forEach(key => { $(key).value = ''; });
@@ -1289,6 +872,7 @@
   });
   $('deleteEventBtn').addEventListener('click', () => {
     if (!selectedEventId) { $('dataStatus').textContent = 'Bitte zuerst ein gespeichertes Spiel auswählen.'; return; }
+    if(!confirm('Spiel auf diesem Gerät entfernen?'))return;
     parsedEvents = parsedEvents.filter(event => event.id !== selectedEventId);
     selectedEventId = '';
     populateEvents();
@@ -1343,19 +927,5 @@
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  Promise.all([loadBase(BASE_MATCH_SRC, false), loadBase(BASE_ROSTER_SRC, true)]).then(async ([matchBase, rosterBase]) => {
-    baseMatch = matchBase;
-    baseRoster = rosterBase;
-    await ensureFonts();
-    invalidateScene();
-    draw();
-  });
-
-  if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(() => {
-      invalidateScene();
-      draw();
-    }).catch(() => {});
-  }
+  await draw();
 })();
-

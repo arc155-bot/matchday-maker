@@ -1,25 +1,28 @@
-# Matchday Maker – Oswald + Montserrat
+# Matchday Maker 5 · VBC Frauenfeld
 
-Gewählte Typografie:
+Die mobile Startseite öffnet das nächste Spiel. Ein bearbeiteter Entwurf bleibt erhalten.
+Auf dem Spielnamen lässt sich eine andere Begegnung auswählen. Oben rechts liegen
+Spielplan, Stammdaten, Teamlogos und Datenaustausch. «Bearbeiten» führt direkt
+zur gewählten Partie.
 
-- **Oswald Light** → MATCHDAY, KADER
-- **Oswald Medium** → Datum, Uhrzeit, VS und Rückennummern
-- **Montserrat Bold** → HEIMSPIEL / AUSWÄRTSSPIEL
-- **Montserrat SemiBold** → Teamnamen, Coach, Spielernamen, Halle/Adresse
-- **Montserrat Regular** → Liga / Label und kleinere Infos
+- **Ankündigung** zeigt Duell und Aufgebot. **Resultat** zeigt den Endstand sowie die aktualisierte Tabelle oder eine Punktebilanz.
+- Die fünf Vorlagen Classic, Spitzenspiel, Revanche, Comeback und Derby gestalten die erste Szene. Der Einstieg lässt sich überschreiben. Das freistehende Wrapped-Wappen sitzt oben in der Mitte.
+- Ein Spielerfoto bleibt lokal für die aktuelle Sitzung. Ein transparentes PNG lässt sich rechts platzieren. «Einfarbigen Hintergrund entfernen» entfernt ähnliche, von den Bildecken aus erreichbare Farben. Bei Hallenfotos empfiehlt sich die Hintergrundansicht.
+- Die Vorschau spielt die komplette Story inklusive Musik ab. «Bild» speichert die sichtbare Szene als PNG, «Teilen» öffnet das Teilen-Menü. Nach dem Rendern lassen sich MP4s speichern oder teilen.
+- Bricolage Grotesque und Montserrat werden lokal geladen. Open Sans dient der Bilderkennung. Lizenzen stehen neben den Schriften in `assets/fonts/`. Für Videos stehen zwei eigene Instrumentalstücke und «Ohne Musik» zur Verfügung.
 
-Die Webfonts werden beim Öffnen geladen. Falls sie einmal nicht erreichbar sind,
-bleibt die App mit Fallback-Schriften funktionsfähig.
+## Resultate
 
-Der Android-Download-Fix aus v4.1 bleibt erhalten:
-Nach dem Rendern erscheinen **Video teilen** und **Video speichern**.
+1. Im Bereich «Resultat» einen hellen mobilen Swiss-Volley-Screenshot auswählen. Die vollständige Karte mit den drei bis fünf Satzständen und beiden Teamnamen sollte sichtbar sein. Die Bilderkennung in `result-scan.js` sucht lokal nach Zahlenpaaren und gleicht die Teamzeilen mit dem Spielplan ab. Bei mehreren Partien die Karte wählen. Ein Wechsel der Partie muss bestätigt werden. Die Erkennung ist für diese Kartenansicht optimiert. Bei anderen Ansichten oder unsicheren Zahlen die editierbaren Felder nutzen.
+2. Heimteam links und Auswärtsteam rechts kontrollieren. Die Sätze werden nach dem Best-of-five-Format geprüft. Erst «Resultat bestätigen» übernimmt den Entwurf und gibt den Export frei. Der Endstand wird aus den Sätzen abgeleitet. Abweichungen vom erkannten Endstand erfordern eine zusätzliche Bestätigung.
+3. Für Rangänderungen unter «Tabelle vor dem Spiel» den Stand **vor** dieser Begegnung laden, aus Swiss Volley als Text einfügen oder selbst eintragen. Möglich ist auch das kompakte Format `Teamname Spiele Siege SätzePlus:SätzeMinus Punkte` pro Zeile. Der Stand nach einem älteren Spiel lässt sich als Ausgangspunkt verwenden. Andere Partien müssen vor dem Bestätigen ergänzt werden. Kein automatischer Live-Abruf. Für Rickenbach gegen Frauenfeld am 13.12.2026 ist der damalige Stand aus der Spielvorschau separat in `data/standings.json` hinterlegt. Die Zuordnung erfordert passendes Datum und identische Teams.
+4. Die Berechnung verwendet Punkte, bei gleicher Spielanzahl Siege und anschliessend den Satzquotienten. Wenn erst Ballquotient oder direkter Vergleich entscheiden würden, bleibt der Rang offen. Es erscheinen bis zu fünf Teams um den eigenen Rang. Ohne Ausgangstabelle zeigt die zweite Szene Matchpunkte und Ballpunkte.
+5. Bestätigte Resultate und die Ausgangstabelle werden pro Datum und Teamreihenfolge im lokalen Browser gespeichert. Eine Korrektur rechnet erneut vom Ausgangsstand aus. Später übernommene Tabellen bleiben eigenständige Momentaufnahmen. Screenshots, Musikpräferenz, Fotos und Resultate sind nicht Bestandteil des gemeinsamen Spielplanexports.
 
 ## Videoexport
 
-Das Video wird als vollständige H.264-MP4 mit 30 Bildern pro Sekunde erstellt.
-Die feste Zeitleiste umfasst 11,2 Sekunden: Matchdaten, Übergang und Kader.
-Vor dem Speichern prüft die App die Dauer in den MP4-Metadaten und alle 336
-Videoframes. Die Aufnahme hängt nicht von der verstrichenen Renderzeit ab.
+Die Story dauert 13 Sekunden mit zwei Szenen à 6,5 Sekunden einschliesslich Übergang.
+Vor dem Speichern prüft die App alle 390 H.264-Frames, die Zeitangaben der MP4 und gegebenenfalls die AAC-Spur. Die Audiopakete liegen fertig kodiert vor. Das Rendern benötigt keinen Mikrofonzugriff und keine Echtzeitaufnahme.
 
 Für den Export benötigt der Browser einen H.264-Encoder über WebCodecs.
 Die App verwendet 1080 × 1920 Pixel oder, falls das Gerät diese Auflösung nicht
@@ -28,7 +31,7 @@ Nach einem App-Update müssen bisherige Videos neu erstellt werden.
 
 Mediabunny liegt mit Lizenzhinweisen unter `vendor/` und wird auch offline
 bereitgehalten. Ein zusätzlicher Build-Schritt ist nicht erforderlich.
-Prüfung der MP4-Dauer: `node --test tests/video-export.test.cjs`.
+Alle Tests mit `node --test tests/*.test.cjs` ausführen.
 
 ## Netlify
 

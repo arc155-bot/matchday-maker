@@ -1,0 +1,73 @@
+[
+  {
+    "date": "2026-12-13",
+    "homeTeam": "VBR Rickenbach 1",
+    "awayTeam": "VBC Frauenfeld 1",
+    "before": [
+      {
+        "name": "VBR Rickenbach 1",
+        "played": 7,
+        "wins": 6,
+        "plus": 19,
+        "minus": 6,
+        "points": 17
+      },
+      {
+        "name": "VBC Frauenfeld 1",
+        "played": 7,
+        "wins": 6,
+        "plus": 20,
+        "minus": 8,
+        "points": 17
+      },
+      {
+        "name": "VC Smash Winterthur 3",
+        "played": 7,
+        "wins": 5,
+        "plus": 17,
+        "minus": 11,
+        "points": 14
+      },
+      {
+        "name": "VBC Schaffhausen 2",
+        "played": 7,
+        "wins": 4,
+        "plus": 16,
+        "minus": 14,
+        "points": 12
+      },
+      {
+        "name": "Stadtturnverein Wil 1",
+        "played": 7,
+        "wins": 3,
+        "plus": 14,
+        "minus": 16,
+        "points": 9
+      },
+      {
+        "name": "VBC Seuzach",
+        "played": 8,
+        "wins": 3,
+        "plus": 9,
+        "minus": 19,
+        "points": 8
+      },
+      {
+        "name": "TV Felben-Wellhausen",
+        "played": 8,
+        "wins": 1,
+        "plus": 13,
+        "minus": 22,
+        "points": 7
+      },
+      {
+        "name": "VBC Schaffhausen 4",
+        "played": 5,
+        "wins": 0,
+        "plus": 3,
+        "minus": 15,
+        "points": 0
+      }
+    ]
+  }
+]

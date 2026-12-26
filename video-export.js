@@ -58,12 +58,16 @@
     return durations;
   }
 
-  async function inspectMP4(buffer, { duration, frameCount, fps }) {
+  async function inspectMP4(buffer, { duration, frameCount, fps, withMusic=false }) {
     const Media = toolkit();
     const input = new Media.Input({ source: new Media.BufferSource(buffer), formats: [Media.MP4] });
     try {
       const track = await input.getPrimaryVideoTrack();
       if (!track || await track.getCodec() !== 'avc') throw new Error('Die MP4 enthält keine vollständige H.264-Videospur.');
+      if(withMusic){
+        const audio=await input.getPrimaryAudioTrack();
+        if(!audio || await audio.getCodec()!=='aac' || Math.abs(await audio.computeDuration()-duration)>.04) throw Error('Die MP4-Tonspur ist unvollständig.');
+      }
       const declared = await input.getDurationFromMetadata();
       const declaredTrack = await track.getDurationFromMetadata();
       const actual = await input.computeDuration();
@@ -82,13 +86,38 @@
     }
   }
 
-  async function encodeCanvas({ width, height, fps, duration, drawFrame, onProgress = () => {} }) {
+  // Reuse already encoded AAC samples. Android only needs the H.264 encoder.
+  async function musicPackets(url,duration) {
+    if (!url) return null;
+    const Media=toolkit();
+    const response=await fetch(url);
+    if(!response.ok) throw Error('Musik fehlt. Bitte erneut laden oder «Ohne Musik» auswählen.');
+    const input=new Media.Input({source:new Media.BufferSource(await response.arrayBuffer()),formats:[Media.MP4]});
+    try {
+      const track=await input.getPrimaryAudioTrack();
+      if(!track || await track.getCodec()!=='aac') throw Error('Fehlende AAC-Tonspur.');
+      const decoderConfig=await track.getDecoderConfig();
+      const sink=new Media.EncodedPacketSink(track);
+      const packets=[];
+      for await(const p of sink.packets()){
+        if(p.timestamp<0) continue; // encoder priming
+        if(p.timestamp>=duration) break;
+        packets.push(p.clone({duration:Math.min(p.duration,duration-p.timestamp)}));
+      }
+      const last=packets.at(-1);
+      if(!last || Math.abs(last.timestamp+last.duration-duration)>.03) throw Error('Die Musik ist unvollständig.');
+      return {packets,decoderConfig};
+    }finally{input.dispose()}
+  }
+
+  async function encodeCanvas({ width, height, fps, duration, drawFrame, musicUrl, onProgress = () => {} }) {
     const Media = toolkit();
     const frameCount = Math.round(duration * fps);
     if (!(width > 0 && height > 0 && fps > 0 && frameCount > 0) || typeof drawFrame !== 'function') {
       throw new Error('Die Angaben für den Videoexport sind ungültig.');
     }
     const exactDuration = frameCount / fps;
+    const music=await musicPackets(musicUrl,exactDuration);
     const options = [
       { width, height, bitrate: 9_000_000 },
       { width: 720, height: 1280, bitrate: 5_000_000 }
@@ -111,7 +140,10 @@
           onEncodedPacket: () => { encodedFrames += 1; }
         });
         output.addVideoTrack(source, { frameRate: fps });
+        const audio=music && new Media.EncodedAudioPacketSource('aac');
+        if(audio) output.addAudioTrack(audio);
         await output.start();
+        let cursor=0;
         for (let frame = 0; frame < frameCount; frame += 1) {
           const timestamp = frame / fps;
           ctx.save();
@@ -124,6 +156,10 @@
           // Explicit timestamps cover the whole movie even on a slow phone or
           // in a background tab; they never depend on the recording wall clock.
           await source.add(timestamp, 1 / fps);
+          while(audio && cursor<music.packets.length && music.packets[cursor].timestamp<(frame+1)/fps){
+            await audio.add(music.packets[cursor],cursor===0?{decoderConfig:music.decoderConfig}:undefined);
+            cursor++;
+          }
           if (frame % 8 === 0 || frame === frameCount - 1) {
             onProgress((frame + 1) / frameCount);
             await new Promise(resolve => setTimeout(resolve, 0));
@@ -131,7 +167,7 @@
         }
         await output.finalize();
         if (!target.buffer?.byteLength || encodedFrames !== frameCount) throw new Error('Die MP4 konnte nicht vollständig erstellt werden.');
-        const verified = await inspectMP4(target.buffer, { duration: exactDuration, frameCount, fps });
+        const verified = await inspectMP4(target.buffer, { duration: exactDuration, frameCount, fps, withMusic:!!music });
         return { blob: new Blob([target.buffer], { type: 'video/mp4' }), ...verified, width: size.width, height: size.height, fps };
       } catch (error) {
         lastError = error;
@@ -146,7 +182,7 @@
     throw new Error('Dieser Browser kann keine MP4 erstellen. Bitte öffne die App in einem aktuellen Chrome-Browser.');
   }
 
-  const api = { encodeCanvas, inspectMP4 };
+  const api = { encodeCanvas, inspectMP4, musicPackets };
   globalThis.MatchdayVideo = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();
