@@ -12,7 +12,7 @@
   const progress=(time,start,end)=>Math.max(0,Math.min(1,(time-start)/(end-start)));
   const ease=p=>p*p*(3-2*p);
   const dateBox=[54,1195,972,340];
-  const handoff=6.10;
+  const handoff=6.10,zoomAmount=.065,focusY=300;
   // Work in visible letter bounds. Font line boxes include unused space and
   // don't align Oswald numbers with Montserrat names across canvas engines.
   function metrics(g,text){
@@ -58,14 +58,14 @@
     g.drawImage(img,cx-a/2,cy-b/2,a,b);
   }
 
-  // Centres and light radii in the two original hall photographs, front to back.
+  // Centre, glow radius and shade radius in the original hall, front to back.
   const lamps=[
-    [[87,286,181],[752,126,210]],
-    [[337,523,134],[833,452,148]],
-    [[151,725,91],[481,671,106],[871,634,112]],
-    [[296,807,74],[578,775,84],[896,754,89]],
-    [[394,862,59],[640,841,66],[909,827,72]],
-    [[469,906,49],[688,892,53],[919,883,59]]
+    [[87,286,181,99],[752,126,210,128]],
+    [[337,523,134,90],[833,452,148,82]],
+    [[151,725,91,68],[481,671,106,73],[871,634,112,78]],
+    [[296,807,74,54],[578,775,84,61],[896,754,89,60]],
+    [[394,862,59,53],[640,841,66,52],[909,827,72,48]],
+    [[469,906,49,43],[688,892,53,48],[919,883,59,39]]
   ];
   function lightSprite(create){
     const sprite=create(256,256),g=sprite.getContext('2d');
@@ -99,6 +99,35 @@
       const t=elapsed-i*.058;
       return ease(progress(t,0,.07))*(1-ease(progress(t,.10,.64)));
     },reflection);
+  }
+  // The lit bulbs are part of the photo. Prepare the soft shadows once,
+  // selecting only bulbs that overlap the final, stationary roster panel.
+  function rosterShade(create,[left,top,width,height]){
+    const mask=create(W,H),g=mask.getContext('2d');
+    const ambient=g.createLinearGradient(0,0,0,H);
+    for(const [p,a] of [[0,0],[.21,0],[.36,.06],[.58,.10],[.82,.13],[1,.15]])
+      ambient.addColorStop(p,'rgba(4,2,11,'+a+')');
+    g.fillStyle=ambient;g.fillRect(0,0,W,H);
+    function shadow(x,y,rx,ry,rgb,opacity,core){
+      g.save();g.translate(x,y);g.scale(rx,ry);
+      const gradient=g.createRadialGradient(0,0,0,0,0,1);
+      for(const [p,a] of [[0,1],[core,1],[.54,.52],[.76,.13],[1,0]])
+        gradient.addColorStop(p,'rgba('+rgb+','+opacity*a+')');
+      g.fillStyle=gradient;g.fillRect(-1,-1,2,2);
+      g.restore();
+    }
+    for(const row of lamps)for(const [x,y,,r] of row){
+      const cx=x+(x-W/2)*zoomAmount,cy=y+(y-focusY)*zoomAmount;
+      const bulb=r*.25*(1+zoomAmount);
+      if(cx+bulb<left||cx-bulb>left+width||cy+bulb<top||cy-bulb>top+height)continue;
+      shadow(x,y,r*1.4,r*1.28,'8,4,17',.66,.15);
+      shadow(x,y,r*.92,r*.81,'8,4,17',.94,.39);
+    }
+    // Fade the reflected light on the back wall and parquet as well.
+    shadow(430,960,132,205,'12,7,23',.83,.25);
+    shadow(393,1620,204,488,'14,8,26',.27,.16);
+    shadow(702,1580,151,386,'14,8,26',.18,.13);
+    return mask;
   }
   function background(m,create,roster,sprite){
     const out=create(W,H),g=out.getContext('2d');
@@ -243,8 +272,14 @@
       return {canvas,y};
     }
     const sprite=m.baseMatch?lightSprite(create):null;
+    const roster=background(m,create,true,sprite);
+    const dim=m.baseRoster?rosterShade(create,panel):null;
+    // Keep the shadows off custom photos while they fade into the hall.
+    const animateShade=!!sprite&&!m.photo;
+    if(dim&&!animateShade)roster.getContext('2d').drawImage(dim,0,0);
     return {
-      match:background(m,create,false,sprite),roster:background(m,create,true,sprite),crest:m.crest,
+      match:background(m,create,false,sprite),roster,crest:m.crest,
+      rosterShade:animateShade?dim:null,
       lights:m.photo?null:sprite,opening:music.tracks.find(track=>track.id===m.music)?.opening??.06,
       bolt:lightning(create),
       header:layer(286,640,g=>header(g,m)),
@@ -283,9 +318,9 @@
     // One camera for both photographs and the traced bolt. Ease to zero
     // velocity at the handoff and keep the final framing throughout the squad.
     const u=progress(t,0,handoff);
-    const zoom=1+.065*(u+u*u*(1-u));
+    const zoom=1+zoomAmount*(u+u*u*(1-u));
     g.save();
-    g.translate((1-zoom)*W/2,(1-zoom)*300);
+    g.translate((1-zoom)*W/2,(1-zoom)*focusY);
     g.scale(zoom,zoom);
     if(move<1)g.drawImage(scene.match,0,0);
     if(move>0){
@@ -306,6 +341,11 @@
       }
       g.globalAlpha=strike*(1-ease(progress(t,6.27,6.56)));
       g.drawImage(scene.bolt,670,0);
+    }
+    if(scene.rosterShade&&t>6.315){
+      const end=Math.min(6.54,(scene.layout.cues[0]??6.58)-.04);
+      g.globalAlpha=ease(progress(t,6.315,end));
+      g.drawImage(scene.rosterShade,0,0);
     }
     g.restore();
   }

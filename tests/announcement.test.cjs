@@ -29,7 +29,7 @@ test('original match card retains its title, alternative and result presets stay
 // Record canvas calls without requiring a browser or native fonts.
 function render(n,options={},measure=()=>({width:100})){
   const create=()=>{
-    const labels=[],ink=[];
+    const labels=[],ink=[],translations=[],images=[];
     const g={measureText:measure,fillText(s,x,y){
         labels.push(s);
         const m=this.measureText(s);
@@ -38,10 +38,10 @@ function render(n,options={},measure=()=>({width:100})){
         const cy=y+(m.actualBoundingBoxDescent-m.actualBoundingBoxAscent)/2;
         ink.push({s,l,r,cx:(l+r)/2,cy,color:this.fillStyle});
       },
-      translate(){},beginPath(){},moveTo(){},lineTo(){},roundRect(){},fill(){},stroke(){},strokeText(){},
-      save(){},restore(){},fillRect(){},drawImage(){},
+      translate(x,y){translations.push([x,y])},scale(){},beginPath(){},moveTo(){},lineTo(){},roundRect(){},fill(){},stroke(){},strokeText(){},
+      save(){},restore(){},fillRect(){},drawImage(image){images.push(image)},
       createRadialGradient:()=>({addColorStop(){}}),createLinearGradient:()=>({addColorStop(){}})};
-    return {getContext:()=>g,labels,ink};
+    return {getContext:()=>g,labels,ink,translations,images};
   };
   const roster=Array.from({length:n},(_,i)=>({number:i+1,name:'Player '+(i+1),role:['C','L'][i]}));
   const scene=story.prepare({teams:['Home','Away'],own:0,logos:[],date:'SAMSTAG',
@@ -197,6 +197,40 @@ test('all ceiling lamps pulse with the bolt and settle before any roster cue',()
       assert.ok(light.opacity>rising[i].opacity&&light.opacity>falling[i].opacity);
     });
     for(const t of [6.10,6.14,6.50,c.layout.cues[0]-.04,8,12.97])assert.equal(pulse(t).length,0);
+  }
+});
+
+test('only bulbs behind the final panel switch off for short, regular and two-column squads',()=>{
+  const hall={baseMatch:{},baseRoster:{}};
+  const dimmed=n=>{
+    const {rosterShade}=render(n,hall).scene.classic;
+    return new Set(rosterShade.translations.filter(([,y])=>y<950).map(([x,y])=>[x,y].join(',')));
+  };
+  const short=dimmed(2),normal=dimmed(10),wide=dimmed(18);
+  assert.deepEqual(normal,new Set(['337,523','481,671','871,634','296,807','578,775',
+    '896,754','394,862','640,841','469,906','688,892']));
+  assert.ok(short.has('481,671')&&!short.has('469,906'));
+  assert.deepEqual(wide,new Set([...normal,'151,725','909,827','919,883']));
+  const photo=render(10,{...hall,photo:{width:10,height:10}}).scene.classic;
+  assert.equal(photo.rosterShade,null);
+  assert.ok(photo.roster.images.at(-1).translations.some(([x,y])=>x===481&&y===671));
+  assert.equal(render(10).scene.classic.rosterShade,null);
+});
+
+test('the shade follows the flash and stays behind the names until the last frame',()=>{
+  for(const {id} of require('../music.js').tracks){
+    const {scene}=render(10,{music:id,baseMatch:{},baseRoster:{}});
+    const c=scene.classic;
+    const shade=t=>captureFrame(scene,t).get(c.rosterShade);
+    for(const t of [0,3,6.27,6.315])assert.equal(shade(t),undefined);
+    assert.ok(shade(6.4).opacity>0&&shade(6.4).opacity<1);
+    assert.equal(shade(c.layout.cues[0]-.04).opacity,1);
+    const last=captureFrame(scene,story.duration-1/30);
+    assert.equal(last.get(c.rosterShade).opacity,1);
+    assert.deepEqual(last.get(c.rosterShade).camera,last.get(c.roster).camera);
+    const order=last.images.map(i=>i.layer);
+    assert.ok(order.indexOf(c.roster)<order.indexOf(c.rosterShade));
+    assert.ok(order.indexOf(c.rosterShade)<order.indexOf(c.players.canvas));
   }
 });
 
