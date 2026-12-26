@@ -13,8 +13,9 @@ zur gewählten Partie.
 - Die Vorschau spielt die komplette Story inklusive Musik ab. «Bild» speichert die sichtbare Szene als PNG, «Teilen» öffnet das Teilen-Menü. Nach dem Rendern lassen sich MP4s speichern oder teilen.
 - Unter **Musik für dieses Spiel** kannst du neun Stücke vorhören. Direkt unter «Hallenlicht» findest du «Flutlicht», «Nachtschicht», «Satzball» und «Tie-Break». Danach folgen «Heimspiel», «Arena», «Energie» und «Spannung». Mit ▶ startest oder stoppst du die Hörprobe. Erst ein Tipp auf den Titel übernimmt ihn für die Vorschau und den Videoexport. «Ohne Musik» erstellt ein stummes Video.
 - Die Auswahl gilt für alle Storys derselben Partie und bleibt auf diesem Gerät gespeichert. Neue Partien nutzen deine bisherige Musikpräferenz, sonst «Hallenlicht». Den alten Standard kannst du weiterhin bei jedem Spiel individuell ändern.
-- In «Original» startet die Halle dunkel. Mit dem ersten Ton gehen die Deckenlampen Reihe für Reihe an und beide Teamlogos erscheinen. Bei einem eigenen Foto bleibt es beim Aufblenden ohne zusätzliche Lichtpunkte. Die Kamera zoomt bis zum Kaderwechsel langsam um 6,5 % in den Hintergrund. Wappen, Schrift und Logos bleiben gleich gross. Ohne Musik läuft derselbe Einstieg mit festem Timing.
-- Beim Wechsel zum Kader steht die Kamera still. In der Originalhalle leuchten alle Deckenlampen gleichzeitig mit dem Blitz oben rechts auf. Danach gehen die Lampen hinter der Kaderliste aus. Die übrigen Lampen bleiben an. Der Effekt passt sich automatisch an die Höhe der Liste und an beide Spalten bei einem grossen Kader an.
+- In «Original» startet die Halle dunkel. Mit dem ersten Ton gehen die Deckenlampen Reihe für Reihe an und beide Teamlogos erscheinen. Die weissen Rahmen ziehen sich vom «VS» aus um beide Logos und schliessen sich an den Aussenkanten. Bei einem eigenen Foto bleibt es beim Aufblenden ohne zusätzliche Lichtpunkte. Die Kamera zoomt bis zum Kaderwechsel langsam um 6,5 % in den Hintergrund. Wappen, Schrift und Logos bleiben gleich gross. Ohne Musik läuft derselbe Einstieg mit festem Timing.
+- Beim Wechsel zum Kader steht die Kamera still. In der Originalhalle leuchten alle Deckenlampen gleichzeitig mit dem Blitz oben rechts auf. Danach gehen die Lampen hinter der Kaderliste aus. Der Effekt passt sich automatisch an die Höhe der Liste und an beide Spalten bei einem grossen Kader an.
+- Auf den letzten musikalischen Akzent gehen auch die übrigen Lampen von hinten nach vorne aus. Die Namen bleiben bis zum Ende der Tonspur lesbar. Anschliessend blendet der Kader aus und das Wappen bleibt kurz allein oben in der Mitte stehen.
 - Captain (C) und Libero (L) sind violett markiert. Die Spielereinblendungen folgen dem Rhythmus des gewählten Titels. Ohne Musik erscheinen die Zeilen in gleichmässigen Abständen.
 - Alle Schriften werden lokal geladen. Die weiteren Vorlagen verwenden Bricolage Grotesque und Montserrat. Open Sans dient der Bilderkennung. Lizenzen stehen neben den Schriften in `assets/fonts/`.
 
@@ -28,8 +29,8 @@ zur gewählten Partie.
 
 ## Videoexport
 
-Die Story dauert 13 Sekunden. Bei «Original» beginnt der Wechsel zum Kader nach 6,1 Sekunden. Beide Szenen sind jeweils mindestens fünf Sekunden vollständig lesbar.
-Vor dem Speichern prüft die App alle 390 H.264-Frames, die Zeitangaben der MP4 und gegebenenfalls die AAC-Spur. Die Audiopakete liegen fertig kodiert vor. Das Rendern benötigt keinen Mikrofonzugriff und keine Echtzeitaufnahme.
+«Original» dauert 13,5 Sekunden (405 Bilder), einschliesslich einer halben Sekunde für den stillen Abschluss mit dem Wappen. Der Wechsel zum Kader beginnt nach 6,1 Sekunden. Beide Szenen sind jeweils mindestens fünf Sekunden vollständig lesbar. Die übrigen Vorlagen und Resultate dauern weiterhin 13 Sekunden (390 Bilder).
+Vor dem Speichern prüft die App die Anzahl der H.264-Bilder, die Zeitangaben der MP4 und gegebenenfalls die 13 Sekunden lange AAC-Spur. Die Audiopakete liegen fertig kodiert vor. Das Rendern benötigt keinen Mikrofonzugriff und keine Echtzeitaufnahme.
 
 Für den Export benötigt der Browser einen H.264-Encoder über WebCodecs.
 Die App verwendet 1080 × 1920 Pixel oder, falls das Gerät diese Auflösung nicht

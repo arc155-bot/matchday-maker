@@ -3,7 +3,7 @@
   'use strict';
   const original=globalThis.ClassicStory || require('./classic-story.js');
   const music=globalThis.StoryMusic || require('./music.js');
-  const W=1080,H=1920, duration=13, purple='#d5acff', off='#fdfaff';
+  const W=1080,H=1920, duration=music.duration, purple='#d5acff', off='#fdfaff';
   const templates={
     classic:['MATCHDAY',''], top:['Spitzenspiel.',''], revenge:['Zeit für','Revanche.'],
     comeback:['Zeit fürs','Comeback.'], derby:['Zeit fürs','Derby.']
@@ -192,13 +192,13 @@
     return {rows,moves:moves.sort((a,b)=>Number(a.ours)-Number(b.ours))};
   }
   function prepare(m,create){
-    if(!m.res&&m.type==='classic')return {classic:original.prepare(m,create)};
+    if(!m.res&&m.type==='classic')return {classic:original.prepare(m,create),duration:original.duration};
     const planes=Array.from({length:4},()=>create(W,H));
     const [bg,profile,one,two]=planes.map(c=>c.getContext('2d'));
     backdrop(bg,m);badge(profile,m);first(one,m);
     const ranking=m.res?summary(two,m,create):null;
     const rosterBands=m.res?null:roster(two,m);
-    return {planes,ranking,rosterBands,shade:!!m.photo};
+    return {planes,ranking,rosterBands,shade:!!m.photo,duration};
   }
   const defaultBands=[[0,0,700],[.16,700,1110],[.32,1110,H]];
   function frame(g,scene,t){

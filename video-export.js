@@ -58,7 +58,7 @@
     return durations;
   }
 
-  async function inspectMP4(buffer, { duration, frameCount, fps, withMusic=false }) {
+  async function inspectMP4(buffer, { duration, frameCount, fps, withMusic=false, musicDuration=duration }) {
     const Media = toolkit();
     const input = new Media.Input({ source: new Media.BufferSource(buffer), formats: [Media.MP4] });
     try {
@@ -66,7 +66,8 @@
       if (!track || await track.getCodec() !== 'avc') throw new Error('Die MP4 enthält keine vollständige H.264-Videospur.');
       if(withMusic){
         const audio=await input.getPrimaryAudioTrack();
-        if(!audio || await audio.getCodec()!=='aac' || Math.abs(await audio.computeDuration()-duration)>.04) throw Error('Die MP4-Tonspur ist unvollständig.');
+        const length=audio&&await audio.computeDuration();
+        if(!audio || await audio.getCodec()!=='aac' || !Number.isFinite(length) || Math.abs(length-musicDuration)>.04) throw Error('Die MP4-Tonspur ist unvollständig.');
       }
       const declared = await input.getDurationFromMetadata();
       const declaredTrack = await track.getDurationFromMetadata();
@@ -110,14 +111,17 @@
     }finally{input.dispose()}
   }
 
-  async function encodeCanvas({ width, height, fps, duration, drawFrame, musicUrl, onProgress = () => {} }) {
+  async function encodeCanvas({ width, height, fps, duration, drawFrame, musicUrl, musicDuration, onProgress = () => {} }) {
     const Media = toolkit();
     const frameCount = Math.round(duration * fps);
     if (!(width > 0 && height > 0 && fps > 0 && frameCount > 0) || typeof drawFrame !== 'function') {
       throw new Error('Die Angaben für den Videoexport sind ungültig.');
     }
     const exactDuration = frameCount / fps;
-    const music=await musicPackets(musicUrl,exactDuration);
+    // The classic story holds the crest after the complete AAC track ends.
+    musicDuration??=exactDuration;
+    if(musicUrl&&!(musicDuration>0&&musicDuration<=exactDuration))throw Error('Ungültige Musikdauer.');
+    const music=await musicPackets(musicUrl,musicDuration);
     const options = [
       { width, height, bitrate: 9_000_000 },
       { width: 720, height: 1280, bitrate: 5_000_000 }
@@ -167,7 +171,7 @@
         }
         await output.finalize();
         if (!target.buffer?.byteLength || encodedFrames !== frameCount) throw new Error('Die MP4 konnte nicht vollständig erstellt werden.');
-        const verified = await inspectMP4(target.buffer, { duration: exactDuration, frameCount, fps, withMusic:!!music });
+        const verified = await inspectMP4(target.buffer, { duration: exactDuration, frameCount, fps, withMusic:!!music,musicDuration });
         return { blob: new Blob([target.buffer], { type: 'video/mp4' }), ...verified, width: size.width, height: size.height, fps };
       } catch (error) {
         lastError = error;

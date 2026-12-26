@@ -4,6 +4,7 @@ const fs=require('node:fs');
 const Media=global.Mediabunny=require('../vendor/mediabunny-1.61.3.min.js');
 const {musicPackets,inspectMP4}=require('../video-export.js');
 const {duration}=require('../story-renderer.js');
+const classic=require('../classic-story.js');
 const music=require('../music.js');
 test('each fixture remembers its own soundtrack and silence, including drafts',()=>{
   const values=new Map();
@@ -47,9 +48,10 @@ test('all nine soundtracks are available offline and leave five seconds for comp
   assert.equal(choices.length,9);
   assert.equal(new Set(choices.map(track=>track.id)).size,choices.length);
   assert.equal(new Set(choices.map(track=>track.hits.join())).size,choices.length);
-  for(const {id,hits} of choices){
+  for(const {id,hits,closing} of choices){
     assert.ok(cached.includes("'"+music.url(id)+"'"));
     assert.equal(hits.length,10);
+    assert.ok(closing>8&&closing+.4<=duration);
     assert.ok(hits.every((v,i)=>Number.isFinite(v)&&(!i||v>hits[i-1])));
     for(const count of [1,5,10,12,14,21]){
       const cues=music.rowCues(id,count);
@@ -59,7 +61,7 @@ test('all nine soundtracks are available offline and leave five seconds for comp
     }
   }
 });
-for(const {id:track} of music.tracks.filter(t=>t.id))test('AAC music and H.264 stay on one complete timeline: '+track,async t=>{
+for(const {id:track} of music.tracks.filter(t=>t.id))test('AAC and H.264 include the full track with and without a silent ending: '+track,async t=>{
   const bytes=fs.readFileSync(require.resolve('../assets/music/'+track+'.m4a'));
   t.mock.method(global,'fetch',async()=>new Response(bytes));
   const music=await musicPackets(track,duration);
@@ -67,15 +69,25 @@ for(const {id:track} of music.tracks.filter(t=>t.id))test('AAC music and H.264 s
   const source=new Media.BufferSource(fs.readFileSync(require.resolve('./fixtures/complete-11.2s.mp4')));
   const input=new Media.Input({source,formats:[Media.MP4]});
   const v=await input.getPrimaryVideoTrack(), config=await v.getDecoderConfig();
+  const packets=[];
+  for await(const p of new Media.EncodedPacketSink(v).packets())packets.push(p);
+  input.dispose();
+  for(const seconds of [duration,classic.duration]){
+    const buffer=await mux(seconds,music,packets,config);
+    const options={fps:30,frameCount:seconds*30,duration:seconds,withMusic:true};
+    const verified=await inspectMP4(buffer,{...options,musicDuration:duration});
+    assert.equal(verified.frameCount,seconds===duration?390:405);
+    if(seconds>duration)await assert.rejects(inspectMP4(buffer,options),/Tonspur/);
+  }
+});
+async function mux(seconds,music,packets,config){
   const target=new Media.BufferTarget();
   const out=new Media.Output({target,format:new Media.Mp4OutputFormat({fastStart:'in-memory'})});
   const video=new Media.EncodedVideoPacketSource('avc'),audio=new Media.EncodedAudioPacketSource('aac');
   out.addVideoTrack(video,{frameRate:30});out.addAudioTrack(audio);
   await out.start();
-  const packets=[];
-  for await(const p of new Media.EncodedPacketSink(v).packets())packets.push(p);
   let j=0;
-  for(let i=0;i<duration*30;i++){
+  for(let i=0;i<seconds*30;i++){
     const packet=packets[i%packets.length].clone({timestamp:i/30,duration:1/30});
     await video.add(packet,i?undefined:{decoderConfig:config});
     while(j<music.packets.length && music.packets[j].timestamp<(i+1)/30){
@@ -83,7 +95,5 @@ for(const {id:track} of music.tracks.filter(t=>t.id))test('AAC music and H.264 s
     }
   }
   await out.finalize();
-  const verified=await inspectMP4(target.buffer,{fps:30,frameCount:duration*30,duration,withMusic:true});
-  assert.equal(verified.frameCount,390);
-  input.dispose();
-});
+  return target.buffer;
+}

@@ -121,21 +121,64 @@ test('fixture comes first, then the selected players with numbers, coach and rol
 
 // Record the transforms in effect at each draw, including nested save/restore.
 function captureFrame(scene,t){
-  const images=[],boxes=[],fills=[],stack=[];
+  const images=[],boxes=[],fills=[],stack=[],frames=[],dashes=[],starts=[],shadows=[];
   const g={globalAlpha:1,x:0,y:0,z:1,beginPath(){},fill(){},stroke(){},
     save(){stack.push([this.x,this.y,this.z,this.globalAlpha])},
     restore(){[this.x,this.y,this.z,this.globalAlpha]=stack.pop()},
     translate(x,y){this.x+=x*this.z;this.y+=y*this.z},
-    scale(x,y){assert.equal(x,y);this.z*=x},
-    fillRect(){fills.push(this.globalAlpha)},
-    roundRect(...args){boxes.push(args.slice(0,4))},
+    scale(x,y){this.z*=x},
+    moveTo(x,y){starts.push([x,y])},arcTo(){},lineTo(){},
+    setLineDash(pattern){dashes.push(pattern)},
+    createRadialGradient:()=>({addColorStop(){}}),
+    fillRect(x,y,w,h){
+      if(w===2&&h===2)shadows.push([this.x,this.y]);
+      else fills.push(this.globalAlpha);
+    },
+    roundRect(...args){(args[4]===28?frames:boxes).push(args.slice(0,4))},
     drawImage(layer,...args){
       images.push({layer,args,opacity:this.globalAlpha,camera:[this.x,this.y,this.z]});
     }};
   story.frame(g,scene,t);
   assert.equal(stack.length,0);
-  return {images,boxes,fills,get:layer=>images.find(item=>item.layer===layer)};
+  return {images,boxes,fills,frames,dashes,starts,shadows,get:layer=>images.find(item=>item.layer===layer)};
 }
+
+test('both borders grow outwards from VS and close before the game information settles',()=>{
+  const {scene}=render(10,{music:'flutlicht'}),start=scene.classic.opening;
+  const early=captureFrame(scene,start+.20),late=captureFrame(scene,start+.60);
+  assert.equal(captureFrame(scene,start).starts.length,0);
+  assert.deepEqual(late.starts,[[417,839],[417,839],[663,839],[663,839]]);
+  assert.ok(early.dashes[0][0]>0&&late.dashes[0][0]>early.dashes[0][0]);
+  for(const t of [1.05,3,6.06]){
+    const still=captureFrame(scene,t);
+    assert.deepEqual(still.frames,[[147,704,270,270],[663,704,270,270]]);
+    assert.equal(still.dashes.length,0);
+  }
+  assert.equal(captureFrame(scene,6.4).frames.length,0);
+});
+
+test('each closing accent extinguishes the remaining lamps before the crest-only ending',()=>{
+  const music=require('../music.js');
+  const crest={width:90,height:120};
+  for(const track of music.tracks){
+    const {scene}=render(10,{music:track.id,baseMatch:{},baseRoster:{},crest});
+    const c=scene.classic;
+    assert.equal(scene.duration,13.5);
+    assert.equal(c.closing,track.closing??12.17);
+    assert.equal(captureFrame(scene,c.closing-.01).shadows.length,0);
+    const off=captureFrame(scene,c.closing+.4);
+    assert.equal(off.shadows.length,12); // six remaining bulbs, two gradients each
+    for(const t of [8,10,12.99,13])assert.equal(captureFrame(scene,t).get(c.players.canvas).opacity,1);
+    const fading=captureFrame(scene,13.1);
+    assert.ok(fading.get(c.players.canvas).opacity>0&&fading.get(c.players.canvas).opacity<1);
+    const last=captureFrame(scene,scene.duration-1/30);
+    assert.ok(last.fills.at(-1)>.95);
+    assert.equal(last.boxes.length,0);
+    for(const item of [c.title,c.coach,c.players])assert.ok(!last.get(item.canvas));
+    assert.deepEqual(last.get(crest),captureFrame(scene,0).get(crest));
+    assert.equal(last.get(crest).opacity,1);
+  }
+});
 
 test('a dark court opens in rows with both logos on the first attack, including silent playback',()=>{
   const {tracks}=require('../music.js');
@@ -217,7 +260,7 @@ test('only bulbs behind the final panel switch off for short, regular and two-co
   assert.equal(render(10).scene.classic.rosterShade,null);
 });
 
-test('the shade follows the flash and stays behind the names until the last frame',()=>{
+test('the shade follows the flash and stays behind the names throughout the reading time',()=>{
   for(const {id} of require('../music.js').tracks){
     const {scene}=render(10,{music:id,baseMatch:{},baseRoster:{}});
     const c=scene.classic;
@@ -293,6 +336,7 @@ test('the date panel opens into the original squad with five seconds to read eac
 test('alternative presets retain the full squad for the last five seconds',()=>{
   for(const n of [1,10,14,15,22]){
     const {scene,two}=render(n,{type:'top'});
+    assert.equal(scene.duration,13);
     assert.equal(two.filter(s=>s.startsWith('Player ')).length,n);
     const seen=[];
     const g={save(){},restore(){},drawImage(layer,x,y,w,h,toX,toY){

@@ -7,7 +7,7 @@
   const W = 1080;
   const H = 1920;
 
-  const TOTAL_SECONDS = MatchStory.duration;
+  const secondsText=seconds=>String(seconds).replace('.',',')+' s';
   const BACKGROUND_SRC = 'assets/backgrounds/Halle.png';
   const PROFILE_LOGO_SRC = 'assets/logos/wrapped_herren1.png';
   const Data = globalThis.MatchdayData;
@@ -433,11 +433,13 @@
     if(state.pending)return;
     const missing=storyMode!=='result' && !players.some(p=>p.selected);
     $('renderVideoBtn').disabled=missing || document.querySelector('main').inert;
-    $('renderVideoBtn').textContent=missing?'Spieler auswählen':'Video erstellen · 13 s';
+    $('renderVideoBtn').textContent=missing?'Spieler auswählen':'Video erstellen';
     const rev=sceneRevision;
     try{
       const scene=await getScene();
-      if(sceneRevision===rev&&!playing)MatchStory.frame(ctx,scene,previewMode==='match'?3:9.5);
+      if(sceneRevision!==rev)return;
+      if(!missing)$('renderVideoBtn').textContent='Video erstellen · '+secondsText(scene.duration);
+      if(!playing)MatchStory.frame(ctx,scene,previewMode==='match'?3:9.5);
     }catch(e){$('renderStatus').textContent='Vorschau: '+e.message}
   }
   function musicUrl(){return StoryMusic.url(music.id)}
@@ -465,11 +467,16 @@
       });
     }
     const start=performance.now();
+    let musicEnd=null;
     function tick(now){
       if(!playing)return;
-      // Follow the audio clock, including on a slow first load of the track.
-      const t=sound?sound.currentTime:Math.max(0,(now-start)/1000);
-      if(sound?.ended||t>=MatchStory.duration){stop();draw();return}
+      // Keep the music clock until the final sample, then finish the silent crest.
+      let t=sound?sound.currentTime:Math.max(0,(now-start)/1000);
+      if(sound&&(sound.ended||t>=StoryMusic.duration)){
+        musicEnd??=now;
+        t=StoryMusic.duration+(now-musicEnd)/1000;
+      }
+      if(t>=scene.duration){stop();draw();return}
       MatchStory.frame(ctx,scene,t);
       animation=requestAnimationFrame(tick);
     }
@@ -641,9 +648,9 @@
       const scene = await getScene();
       const result = await MatchdayVideo.encodeCanvas({
         musicUrl:track,
-        width: W, height: H, fps: 30, duration: TOTAL_SECONDS,
+        width: W, height: H, fps: 30, duration: scene.duration, musicDuration: StoryMusic.duration,
         onProgress: progress => {
-          $('renderStatus').textContent = `Video wird erstellt · ${Math.round(progress * 100)} % · ${TOTAL_SECONDS.toFixed(1)} s…`;
+          $('renderStatus').textContent = `Video wird erstellt · ${Math.round(progress * 100)} % · ${secondsText(scene.duration)}…`;
         },
         drawFrame: (target,seconds) => MatchStory.frame(target,scene,seconds)
       });
@@ -654,7 +661,7 @@
       renderedVideoUrl = URL.createObjectURL(result.blob);
       $('videoPreview').src = renderedVideoUrl;
       $('videoResult').hidden = false;
-      $('renderStatus').textContent = `Fertig – MP4 · ${result.duration.toFixed(1)} s. Tippe auf „Video speichern“ oder „Video teilen“.`;
+      $('renderStatus').textContent = `Fertig – MP4 · ${secondsText(Number(result.duration.toFixed(1)))}. Tippe auf „Video speichern“ oder „Video teilen“.`;
     } catch (error) {
       $('renderStatus').textContent = `Video konnte nicht erstellt werden: ${error.message}`;
     } finally {
